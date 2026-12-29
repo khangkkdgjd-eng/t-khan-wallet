@@ -63,7 +63,9 @@ section[hidden]{display:none!important}
 .shot img{max-width:100%;border-radius:10px;display:block;margin:0 auto}
 .shot .st{font-weight:800;color:#161823}
 .paybtn{width:100%;margin-top:16px;padding:16px;border-radius:14px;font-size:17px}
-.msg{margin-top:14px;font-size:15px;text-align:center;color:#c00;min-height:20px}
+.msg{margin-top:14px;font-size:16px;font-weight:800;text-align:center;color:#c00;min-height:20px}
+.msg:empty{min-height:0}
+.searchrow input.need{border-color:#fe2c55;box-shadow:0 0 0 3px rgba(254,44,85,.18)}
 .note{margin-top:18px;text-align:center;color:#aaa;font-size:11.5px;line-height:1.5}
 /* neeche selected pack + Next bar */
 .bottombar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -4px 24px rgba(0,0,0,.10);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
@@ -179,7 +181,7 @@ function renderPacks(){
   allPacks.forEach(p=>{
     const d=document.createElement('div');d.className='pack'+(sel===p.id?' sel':'');
     d.innerHTML=(p.tag?'<span class="tag">'+p.tag+'</span>':'')+'<div class="coin"><svg aria-hidden="true"><use href="#tk-coin"/></svg></div><div class="n">'+Number(p.coins).toLocaleString()+'</div><div class="p">Coins · Rs '+Number(p.pkr).toLocaleString()+'</div>';
-    d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');$('msg1').textContent='';updateBar();refreshPay();};
+    d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');$('msg1').textContent='';updateBar();refreshPay();goNext();};
     g.appendChild(d);
   });
 }
@@ -222,7 +224,7 @@ async function search(){
 }
 $('searchBtn').onclick=search;
 $('username').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
-$('username').addEventListener('input',updateBar);
+$('username').addEventListener('input',()=>{$('username').classList.remove('need');updateBar();});
 // Next -> video + Easypaisa/JazzCash account
 let payMethod='', accounts=null, shotData='';
 async function loadAccounts(){
@@ -278,13 +280,32 @@ function showStep(n){
   $('step2').hidden=n!==2;
   $('bottomBar').style.display=n===1?'':'none';
   if(n===1){const v=$('helpVideo');if(v&&!v.paused)v.pause();}
-  window.scrollTo({top:0,behavior:'instant'});
+  try{window.scrollTo(0,0)}catch(e){}
 }
-$('buy').onclick=()=>{
+// Pack par click karte hi khud Next page khul jata hai.
+// Username likha ho lekin Search na dabaya ho to ID khud check karke aage badhta hai,
+// taaki Next kabhi dead na lage. Username hi na ho to saaf message + username box highlight.
+let goingNext=false;
+async function goNext(){
+  if(goingNext)return;
   const username=cleanUser();
-  if(!username){$('msg1').textContent='Pehle apni TikTok ID ka username likho';$('username').focus();window.scrollTo({top:0,behavior:'smooth'});return}
-  if(searchedUser!==username.toLowerCase()){$('msg1').textContent='Pehle Search dabao — apni ID check karo, phir Next karo';window.scrollTo({top:0,behavior:'smooth'});return}
-  if(!sel||!selPack){$('msg1').textContent='Pehle coin pack select karo, phir Next karo';return}
+  if(!sel||!selPack){$('msg1').textContent='Pehle coin pack select karo';return}
+  if(!username){
+    $('msg1').textContent='👆 Pehle upar apni TikTok ID ka username likho, phir pack par click karo';
+    $('username').classList.add('need');
+    try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}
+    setTimeout(()=>{try{$('username').focus()}catch(e){}},350);
+    return;
+  }
+  goingNext=true;
+  try{
+    if(searchedUser!==username.toLowerCase()){
+      $('msg1').textContent='ID check ho rahi hai…';
+      await search();
+    }
+  }catch(e){}
+  goingNext=false;
+  if(cleanUser().toLowerCase()!==username.toLowerCase())return;
   $('msg1').textContent='';$('msg2').textContent='';
   $('step2Summary').innerHTML='';
   const sum=document.createElement('span');
@@ -294,7 +315,8 @@ $('buy').onclick=()=>{
   refreshPay();
   showStep(2);
   try{history.pushState({tkStep:2},'')}catch(e){}
-};
+}
+$('buy').onclick=goNext;
 $('backBtn').onclick=()=>{
   showStep(1);
   if(history.state&&history.state.tkStep===2){try{history.back()}catch(e){}}
