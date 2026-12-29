@@ -148,65 +148,184 @@ function sendVideo(req, res, file) {
   });
 }
 
-// ---- Public TikTok profile detail (no login, no bypass) ----
-// Pehle public profile page ke og: meta tags (avatar + "X Followers, Y Following,
-// Z Likes" description). Na mile to official oEmbed se sirf display name.
-// Counts na milen to fake number NAHI banate — detail:null wapas.
+// ---- Public TikTok profile detail (no login, no bypass, no fake numbers) ----
+// Khan order 2026-12-29: ID search par bande ka photo (DP), videos, likes,
+// followers/following lazmi nazar aayen. Tareeqay (sab public, server-side):
+//  1) Public profile page ke andar ka data (avatar + exact counts + videos)
+//  2) Wahi page share-preview (og:) meta — avatar + followers/following/likes
+//  3) Public creator embed page ka data
+//  4) Official oEmbed — sirf display name
+// Jo asal mein mile wahi dikhta hai; na mile to null (UI mein dash), fake nahi.
 const profileCache = new Map(); // username -> {time, data}
-function httpsGet(url, redirects) {
+const UA_DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const UA_SHARE = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+function httpsGet(url, redirects, ua) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+        'User-Agent': ua || UA_DESKTOP,
         'Accept-Language': 'en-US,en;q=0.9',
+        'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
       },
-      timeout: 7000,
+      timeout: 9000,
     }, r => {
       if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && redirects > 0) {
         r.resume();
-        return resolve(httpsGet(new URL(r.headers.location, url).href, redirects - 1));
+        return resolve(httpsGet(new URL(r.headers.location, url).href, redirects - 1, ua));
       }
       let body = '';
       r.setEncoding('utf8');
-      r.on('data', c => { body += c; if (body.length > 600000) req.destroy(); });
+      r.on('data', c => {
+        body += c;
+        if (body.length > 2000000) { req.destroy(); resolve({ status: r.statusCode, body }); }
+      });
       r.on('end', () => resolve({ status: r.statusCode, body }));
+      r.on('error', reject);
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
   });
 }
+function htmlUnescape(s) {
+  return String(s || '')
+    .replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
 function metaContent(html, prop) {
-  const re = new RegExp('<meta[^>]+(?:property|name)=["\']' + prop + '["\'][^>]*>', 'i');
-  const m = html.match(re);
-  if (!m) return '';
-  const c = m[0].match(/content=["']([^"']*)["']/i);
-  return c ? c[1].replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"') : '';
+  const tags = html.match(/<meta[^>]+>/gi) || [];
+  for (const tag of tags) {
+    const name = tag.match(/(?:property|name)=["']([^"']*)["']/i);
+    if (name && name[1].toLowerCase() === prop.toLowerCase()) {
+      const c = tag.match(/content=["']([^"']*)["']/i);
+      if (c) return htmlUnescape(c[1]);
+    }
+  }
+  return '';
+}
+// 390970 -> "390.9K", 20298450 -> "20.3M", 6754 -> "6,754" (TikTok jaisa)
+function fmtCount(n) {
+  if (n == null || !isFinite(n)) return null;
+  n = Number(n);
+  const trim = v => v.toFixed(1).replace(/\.0$/, '');
+  if (n >= 1e9) return trim(n / 1e9) + 'B';
+  if (n >= 1e6) return trim(n / 1e6) + 'M';
+  if (n >= 10000) return trim(n / 1e3) + 'K';
+  return n.toLocaleString('en-US');
+}
+function setCounts(data, followers, following, likes, videos) {
+  const num = v => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
+  data.followersRaw = num(followers);
+  data.followingRaw = num(following);
+  data.likesRaw = num(likes);
+  data.videosRaw = num(videos);
+  data.followers = fmtCount(data.followersRaw);
+  data.following = fmtCount(data.followingRaw);
+  data.likes = fmtCount(data.likesRaw);
+  data.videos = fmtCount(data.videosRaw);
+}
+function profileComplete(d) {
+  return d.found && d.avatar && d.followersRaw != null && d.videosRaw != null;
 }
 async function fetchProfile(username) {
   const hit = profileCache.get(username.toLowerCase());
-  if (hit && Date.now() - hit.time < 10 * 60 * 1000) return hit.data;
-  let data = { username, found: false, displayName: '', avatar: '', followers: null, following: null, likes: null };
+  if (hit && Date.now() - hit.time < (hit.data.found ? 10 : 2) * 60 * 1000) return hit.data;
+  let data = {
+    username, found: false, displayName: '', avatar: '', verified: false,
+    followers: null, following: null, likes: null, videos: null,
+    followersRaw: null, followingRaw: null, likesRaw: null, videosRaw: null,
+    source: '',
+  };
+  const profileUrl = 'https://www.tiktok.com/@' + encodeURIComponent(username);
+
+  // 1) Public profile page ka apna data — photo + exact sab counts
   try {
-    const page = await httpsGet('https://www.tiktok.com/@' + encodeURIComponent(username), 3);
+    const page = await httpsGet(profileUrl, 3, UA_DESKTOP);
     if (page.status === 200 && page.body) {
-      const title = metaContent(page.body, 'og:title');
-      const desc = metaContent(page.body, 'og:description');
-      const image = metaContent(page.body, 'og:image');
-      const counts = desc.match(/([\d.,]+[KMB]?)\s*Followers.*?([\d.,]+[KMB]?)\s*Following.*?([\d.,]+[KMB]?)\s*Likes/i);
-      if (title || counts) {
-        data.found = true;
-        data.displayName = title.replace(/\s*\(@[^)]*\).*$/, '').trim();
-        data.avatar = image || '';
-        if (counts) { data.followers = counts[1]; data.following = counts[2]; data.likes = counts[3]; }
+      const m = page.body.match(/<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application\/json">([\s\S]*?)<\/script>/);
+      if (m) {
+        const scope = (JSON.parse(m[1]) || {}).__DEFAULT_SCOPE__ || {};
+        const info = ((scope['webapp.user-detail'] || {}).userInfo) || {};
+        const user = info.user || {};
+        const stats = info.statsV2 || info.stats || {};
+        if (user.uniqueId && user.uniqueId.toLowerCase() === username.toLowerCase()) {
+          data.found = true;
+          data.displayName = user.nickname || username;
+          data.avatar = user.avatarLarger || user.avatarMedium || user.avatarThumb || '';
+          data.verified = !!user.verified;
+          setCounts(data, stats.followerCount, stats.followingCount,
+            stats.heartCount != null ? stats.heartCount : stats.heart, stats.videoCount);
+          data.source = 'tiktok-profile-page';
+        }
       }
     }
-  } catch (e) { /* neeche oEmbed try hoga */ }
+  } catch (e) { /* agla tareeqa */ }
+
+  // 2) Share-preview meta — photo + followers/following/likes (videos nahi)
+  if (!profileComplete(data)) {
+    try {
+      const page = await httpsGet(profileUrl, 3, UA_SHARE);
+      if (page.status === 200 && page.body) {
+        const title = metaContent(page.body, 'og:title');
+        const desc = metaContent(page.body, 'og:description');
+        const image = metaContent(page.body, 'og:image');
+        const counts = desc.match(/([\d.,]+[KMB]?)\s*Followers[,\s]+([\d.,]+[KMB]?)\s*Following[,\s]+([\d.,]+[KMB]?)\s*Likes/i);
+        const isUser = desc.toLowerCase().startsWith('@' + username.toLowerCase() + ' ');
+        if (counts && isUser) {
+          if (!data.found) {
+            data.found = true;
+            data.displayName = title.replace(/\s*\(@[^)]*\).*$/, '').trim() || username;
+            data.source = 'tiktok-share-meta';
+          }
+          if (!data.avatar && image) data.avatar = image;
+          if (data.followersRaw == null) {
+            data.followers = counts[1].toUpperCase();
+            data.following = counts[2].toUpperCase();
+            data.likes = counts[3].toUpperCase();
+          }
+        }
+      }
+    } catch (e) { /* agla tareeqa */ }
+  }
+
+  // 3) Public creator embed page ka data
+  if (!profileComplete(data)) {
+    try {
+      const page = await httpsGet('https://www.tiktok.com/embed/@' + encodeURIComponent(username), 3, UA_DESKTOP);
+      if (page.status === 200 && page.body) {
+        const grab = key => {
+          const mm = page.body.match(new RegExp('"' + key + '"\\s*:\\s*"?([0-9]+)"?'));
+          return mm ? mm[1] : null;
+        };
+        const avatarM = page.body.match(/"avatar(?:Larger|Medium|Thumb)"\s*:\s*"([^"]+)"/);
+        const nickM = page.body.match(/"nickname"\s*:\s*"([^"]+)"/);
+        const followers = grab('followerCount');
+        if (followers != null || avatarM) {
+          if (!data.found) {
+            data.found = true;
+            data.displayName = nickM ? htmlUnescape(nickM[1]) : username;
+            data.source = 'tiktok-embed';
+          }
+          if (!data.avatar && avatarM) data.avatar = avatarM[1].replace(/\\u002F/g, '/').replace(/\\\//g, '/');
+          if (data.followersRaw == null && followers != null) {
+            setCounts(data, followers, grab('followingCount'),
+              grab('heartCount') != null ? grab('heartCount') : grab('heart'), grab('videoCount'));
+          }
+        }
+      }
+    } catch (e) { /* agla tareeqa */ }
+  }
+
+  // 4) Official oEmbed — sirf naam (photo/counts is mein nahi aate)
   if (!data.found) {
     try {
-      const oe = await httpsGet('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@' + username), 2);
+      const oe = await httpsGet('https://www.tiktok.com/oembed?url=' + encodeURIComponent(profileUrl), 2, UA_DESKTOP);
       if (oe.status === 200) {
         const j = JSON.parse(oe.body);
-        if (j.author_name) { data.found = true; data.displayName = j.author_name; }
+        if (j.author_name) {
+          data.found = true;
+          data.displayName = j.author_name;
+          data.source = 'tiktok-oembed';
+        }
       }
     } catch (e) { /* detail nahi mili */ }
   }
@@ -298,7 +417,7 @@ const server = http.createServer((req, res) => {
     if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
     fetchProfile(username)
       .then(d => sendJson(res, 200, d))
-      .catch(() => sendJson(res, 200, { username, found: false, displayName: '', avatar: '', followers: null, following: null, likes: null }));
+      .catch(() => sendJson(res, 200, { username, found: false, displayName: '', avatar: '', verified: false, followers: null, following: null, likes: null, videos: null, followersRaw: null, followingRaw: null, likesRaw: null, videosRaw: null, source: '' }));
     return;
   }
 
