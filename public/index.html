@@ -100,6 +100,14 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
 .setpanel .add{width:100%;margin-top:12px;padding:14px;border-radius:13px;font-size:16px}
 .setnote{color:#999;font-size:12.5px;margin-top:10px;text-align:center;line-height:1.5}
 .pack .del{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#f1f1f4;color:#888;font-size:15px;line-height:26px;text-align:center;cursor:pointer;font-weight:700}
+/* help voice note + Urdu instructions */
+.helpbox{margin-top:16px;background:#fff;border-radius:18px;box-shadow:0 4px 24px rgba(0,0,0,.06);padding:14px}
+.helpbtn{width:100%;padding:15px;border-radius:99px;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:10px}
+.helpbtn .hic{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.urdu{margin-top:14px;direction:rtl;text-align:right;font-size:16.5px;line-height:2;color:#333}
+.urdu .uh{font-weight:800;font-size:17.5px;color:#161823}
+.urdu ol{margin:4px 0 0;padding-right:22px}
+.urdu li{margin:2px 0}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="tkGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe45c"/><stop offset=".55" stop-color="#ffc61a"/><stop offset="1" stop-color="#f59e00"/></linearGradient>
 <g id="tkNote"><ellipse cx="25" cy="44" rx="9" ry="7" transform="rotate(-18 25 44)"/><rect x="31" y="13" width="6.5" height="31" rx="3"/><path d="M37.5 13c.5 6 4.2 10 10.5 11.2v6.3c-4.3-.3-7.8-1.9-10.5-4.6z"/></g>
@@ -115,6 +123,22 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
 <div class="wrap">
 <span class="online">● ONLINE</span>
 <h1>TikTok Coins</h1><div class="sub">Coin packs · All prices in Pakistani Rupees (PKR)</div>
+
+<div class="helpbox">
+  <button class="helpbtn" id="helpBtn" type="button"><span class="hic" id="helpIcon">▶</span><span id="helpLabel">Samajh nahi aaya? Voice suno</span></button>
+  <audio id="helpAudio" src="/help-voice.mp3" preload="none"></audio>
+  <div class="urdu" lang="ur">
+    <div class="uh">طریقہ — سب کو سمجھ آئے گا:</div>
+    <ol>
+      <li>اوپر اپنی TikTok ID کا یوزرنیم لکھ کر Search کرو۔</li>
+      <li>نیچے جو کوائنز کا پیک لینا ہے، اس پیک پر کلک کرو۔</li>
+      <li>Next دباؤ، پھر Easypaisa یا JazzCash چنو۔</li>
+      <li>جو نمبر نظر آئے، اسی نمبر پر پیک کی پیمنٹ کرو۔</li>
+      <li>پیمنٹ کا اسکرین شاٹ لگا کر بھیج دو۔</li>
+      <li>Successful ہونے کے بعد کوائنز Wallet میں نظر آئیں گے — پانچ منٹ بعد خود ری سیٹ ہو جائیں گے۔</li>
+    </ol>
+  </div>
+</div>
 
 <div class="settingsbar">
   <div class="st">⚙ Settings<div class="ss">Apna pack khud likho</div></div>
@@ -424,6 +448,16 @@ $('payBtn').onclick=async()=>{
     $('msg').textContent=e.message||'Masla ho gaya — phir try karo';
   }
 };
+// help voice note play/pause
+const helpAudio=$('helpAudio');
+function helpReset(){$('helpIcon').textContent='▶';$('helpLabel').textContent='Samajh nahi aaya? Voice suno';}
+$('helpBtn').onclick=()=>{
+  if(helpAudio.paused){
+    helpAudio.play().then(()=>{$('helpIcon').textContent='⏸';$('helpLabel').textContent='Voice chal rahi hai — rokne ke liye tap karo';})
+      .catch(()=>{$('msg').textContent='Voice nahi chali — phir tap karo';helpReset();});
+  }else{helpAudio.pause();helpReset();}
+};
+helpAudio.addEventListener('ended',helpReset);
 const saved=localStorage.getItem('tk_username');
 if(saved){$('username').value=saved}
 updateBar();
