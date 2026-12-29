@@ -22,11 +22,31 @@ const PACKS = [
   { id: 'p35000', coins: 35000, pkr: 175000 },
 ];
 
+// Khan order: wallet coins sirf 5 minute nazar aayen, phir khud reset.
+const EXPIRY_MS = Number(process.env.PURCHASE_EXPIRY_MS) || 5 * 60 * 1000;
+
 function loadDb() {
-  try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
-  catch { return { purchases: [] }; }
+  let db;
+  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
+  catch { db = {}; }
+  if (!Array.isArray(db.purchases)) db.purchases = [];
+  if (!Array.isArray(db.customPacks)) db.customPacks = [];
+  return db;
 }
 function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
+function allPacks(db) { return PACKS.concat(db.customPacks); }
+function purchaseExpiry(x) {
+  if (x.expiresAt) return new Date(x.expiresAt).getTime();
+  return new Date(x.time).getTime() + EXPIRY_MS; // purani purchases bhi 5 min rule par
+}
+// Expired purchases khatam (reset). Custom packs kabhi reset nahi hote.
+function pruneExpired(db) {
+  const now = Date.now();
+  const before = db.purchases.length;
+  db.purchases = db.purchases.filter(x => purchaseExpiry(x) > now);
+  if (db.purchases.length !== before) saveDb(db);
+  return db;
+}
 
 function normUsername(u) {
   return String(u || '').trim().replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 40);
@@ -119,7 +139,35 @@ const server = http.createServer((req, res) => {
   if (p === '/wallet' || p === '/wallet.html') return sendFile(res, path.join(PUBLIC, 'wallet.html'), 'text/html; charset=utf-8');
   if (p === '/success' || p === '/success.html') return sendFile(res, path.join(PUBLIC, 'success.html'), 'text/html; charset=utf-8');
   if (p === '/api/health') return sendJson(res, 200, { ok: true, app: 't-khan-wallet', simulation: true });
-  if (p === '/api/packs') return sendJson(res, 200, { packs: PACKS });
+  if (p === '/api/packs') { const db = loadDb(); return sendJson(res, 200, { packs: allPacks(db), customPacks: db.customPacks }); }
+  if (p === '/api/settings') { const db = loadDb(); return sendJson(res, 200, { customPacks: db.customPacks }); }
+
+  // Settings: apna pack likho (coins + price). Server par save, reset nahi hota.
+  if (p === '/api/settings/packs' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 10000) req.destroy(); });
+    req.on('end', () => {
+      let data;
+      try { data = JSON.parse(body); } catch { return sendJson(res, 400, { error: 'Galat data' }); }
+      const coins = Math.floor(Number(data.coins));
+      const pkr = Math.floor(Number(data.pkr));
+      if (!coins || coins < 1 || coins > 10000000) return sendJson(res, 400, { error: 'Coins sahi likho' });
+      if (!pkr || pkr < 1 || pkr > 10000000) return sendJson(res, 400, { error: 'Price sahi likho' });
+      const db = loadDb();
+      const pack = { id: 'c' + Date.now().toString(36), coins, pkr, tag: 'My Pack', custom: true };
+      db.customPacks.push(pack);
+      saveDb(db);
+      sendJson(res, 200, { ok: true, pack, customPacks: db.customPacks });
+    });
+    return;
+  }
+  if (p === '/api/settings/packs' && req.method === 'DELETE') {
+    const id = String(url.searchParams.get('id') || '');
+    const db = loadDb();
+    db.customPacks = db.customPacks.filter(x => x.id !== id);
+    saveDb(db);
+    return sendJson(res, 200, { ok: true, customPacks: db.customPacks });
+  }
 
   if (p === '/api/profile') {
     const username = normUsername(url.searchParams.get('username'));
@@ -137,14 +185,16 @@ const server = http.createServer((req, res) => {
       let data;
       try { data = JSON.parse(body); } catch { return sendJson(res, 400, { error: 'Galat data' }); }
       const username = normUsername(data.username);
-      const pack = PACKS.find(x => x.id === data.packId);
+      const db = pruneExpired(loadDb());
+      const pack = allPacks(db).find(x => x.id === data.packId);
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
-      const db = loadDb();
+      const now = Date.now();
       const purchase = {
-        id: 'TK' + Date.now().toString(36).toUpperCase(),
+        id: 'TK' + now.toString(36).toUpperCase(),
         username, packId: pack.id, coins: pack.coins, pkr: pack.pkr,
-        time: new Date().toISOString(),
+        time: new Date(now).toISOString(),
+        expiresAt: new Date(now + EXPIRY_MS).toISOString(),
       };
       db.purchases.push(purchase);
       saveDb(db);
@@ -157,17 +207,19 @@ const server = http.createServer((req, res) => {
     const username = normUsername(url.searchParams.get('username'));
     const gmail = String(url.searchParams.get('gmail') || '').trim().toLowerCase(); // purana link compat
     if (!username && !gmail) return sendJson(res, 400, { error: 'Username likho' });
-    const db = loadDb();
+    const db = pruneExpired(loadDb()); // 5 minute purane points reset/khatam
     const mine = username
       ? db.purchases.filter(x => String(x.username || '').toLowerCase() === username.toLowerCase())
       : db.purchases.filter(x => x.gmail === gmail);
     const coins = mine.reduce((s, x) => s + x.coins, 0);
     const pkr = mine.reduce((s, x) => s + x.pkr, 0);
+    const nextExpiry = mine.length ? new Date(Math.min.apply(null, mine.map(purchaseExpiry))).toISOString() : null;
     return sendJson(res, 200, {
       username: username || (mine.length ? mine[mine.length - 1].username : ''),
       coins, pkr,
       usd: Math.round((pkr / 280) * 100) / 100,
-      transactions: mine.slice().reverse().map(x => ({ id: x.id, username: x.username, packId: x.packId, coins: x.coins, pkr: x.pkr, time: x.time })),
+      nextExpiry, serverTime: new Date().toISOString(),
+      transactions: mine.slice().reverse().map(x => ({ id: x.id, username: x.username, packId: x.packId, coins: x.coins, pkr: x.pkr, time: x.time, expiresAt: new Date(purchaseExpiry(x)).toISOString() })),
     });
   }
 
