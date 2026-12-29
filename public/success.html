@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Successful — T Khan Coins</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:linear-gradient(160deg,#e8fbff,#fff 45%,#ffe9f0);color:#161823;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:34px 16px 40px;text-align:center}
+.tick{width:92px;height:92px;margin:18px auto 6px;border-radius:50%;background:#e7f9ee;display:flex;align-items:center;justify-content:center;font-size:52px;color:#0a8a3c}
+h1{font-size:27px;margin:12px 0 6px}
+.sub{color:#666;font-size:15px;line-height:1.5}
+.card{background:#fff;border-radius:18px;padding:22px 16px;box-shadow:0 4px 24px rgba(0,0,0,.06);margin-top:24px}
+.card .coin{font-size:44px}
+.card .n{font-size:34px;font-weight:800;margin-top:4px}
+.card .p{color:#777;font-size:15px;margin-top:2px}
+.card .u{font-size:17px;font-weight:700;margin-top:14px}
+.card .id{color:#aaa;font-size:12.5px;margin-top:6px}
+a.btn{display:block;margin-top:24px;background:#fe2c55;color:#fff;border-radius:14px;padding:16px;font-size:17px;font-weight:800;text-decoration:none}
+a.home{display:block;margin-top:16px;color:#fe2c55;font-weight:800;text-decoration:none;font-size:16px}
+.note{margin-top:26px;color:#999;font-size:12px;line-height:1.5}
+</style></head><body><div class="wrap">
+<div class="tick">✓</div>
+<h1>Successful!</h1>
+<div class="sub" id="line">Ye points is ID par successful ho gaye hain.</div>
+<div class="card">
+  <div class="coin">🪙</div>
+  <div class="n" id="coins">0 Coins</div>
+  <div class="p" id="pack">Coin pack</div>
+  <div class="u" id="user">@username</div>
+  <div class="id" id="oid"></div>
+</div>
+<a class="btn" id="walletBtn" href="/wallet">Open Wallet →</a>
+<a class="home" href="/">← Back to Coin Packs</a>
+<div class="note">Fun simulation only — coins sirf is website aur wallet app ke andar dikhte hain.<br>Real TikTok coins nahi, real paisa nahi lagta.</div>
+</div>
+<script>
+const q=new URLSearchParams(location.search);
+const username=(q.get('username')||'').replace(/^@/,'');
+const coins=Number(q.get('coins')||0);
+const pkr=Number(q.get('pkr')||0);
+document.getElementById('coins').textContent=coins.toLocaleString()+' Coins';
+document.getElementById('pack').textContent='Selected pack · Rs '+pkr.toLocaleString();
+document.getElementById('user').textContent='@'+username;
+document.getElementById('line').textContent='Ye '+coins.toLocaleString()+' points @'+username+' is ID par successful ho gaye hain.';
+if(q.get('id'))document.getElementById('oid').textContent='Order '+q.get('id');
+document.getElementById('walletBtn').href='/wallet?username='+encodeURIComponent(username);
+if(username)localStorage.setItem('tk_username',username);
+</script></body></html>
