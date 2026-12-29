@@ -6,6 +6,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = process.env.PORT || 4173;
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data.json');
@@ -31,6 +32,10 @@ function loadDb() {
   catch { db = {}; }
   if (!Array.isArray(db.purchases)) db.purchases = [];
   if (!Array.isArray(db.customPacks)) db.customPacks = [];
+  if (!Array.isArray(db.requests)) db.requests = [];
+  if (!db.owner || typeof db.owner !== 'object') db.owner = {};
+  if (!db.owner.easypaisa) db.owner.easypaisa = { number: '', title: '' };
+  if (!db.owner.jazzcash) db.owner.jazzcash = { number: '', title: '' };
   return db;
 }
 function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
@@ -46,6 +51,45 @@ function pruneExpired(db) {
   db.purchases = db.purchases.filter(x => purchaseExpiry(x) > now);
   if (db.purchases.length !== before) saveDb(db);
   return db;
+}
+
+// ---- Owner PIN (Khan khud set karta hai, chat mein kabhi nahi) ----
+// PIN sirf salted scrypt hash mein save hota hai. Session token memory mein hai.
+const ownerSessions = new Map(); // token -> expiry
+function hashPin(pin, salt) { return crypto.scryptSync(String(pin), salt, 64).toString('hex'); }
+function pinOk(db, pin) {
+  if (!db.owner.pinHash || !db.owner.pinSalt) return false;
+  const h = Buffer.from(hashPin(pin, db.owner.pinSalt), 'hex');
+  const saved = Buffer.from(db.owner.pinHash, 'hex');
+  return h.length === saved.length && crypto.timingSafeEqual(h, saved);
+}
+function newSession() {
+  const token = crypto.randomBytes(32).toString('hex');
+  ownerSessions.set(token, Date.now() + 12 * 60 * 60 * 1000);
+  return token;
+}
+function ownerAuth(req) {
+  const token = String(req.headers['x-owner-token'] || '');
+  const exp = ownerSessions.get(token);
+  if (!exp || exp < Date.now()) { ownerSessions.delete(token); return false; }
+  return true;
+}
+function readBody(req, res, limit, cb) {
+  let body = '';
+  req.on('data', c => { body += c; if (body.length > limit) req.destroy(); });
+  req.on('end', () => {
+    let data;
+    try { data = JSON.parse(body || '{}'); } catch { return sendJson(res, 400, { error: 'Galat data' }); }
+    cb(data);
+  });
+}
+function cleanAccount(a) {
+  const number = String((a && a.number) || '').replace(/[^0-9+]/g, '').slice(0, 16);
+  const title = String((a && a.title) || '').trim().slice(0, 60);
+  return { number, title };
+}
+function publicAccounts(db) {
+  return { easypaisa: cleanAccount(db.owner.easypaisa), jazzcash: cleanAccount(db.owner.jazzcash) };
 }
 
 function normUsername(u) {
@@ -138,6 +182,8 @@ const server = http.createServer((req, res) => {
   if (p === '/' || p === '/index.html') return sendFile(res, path.join(PUBLIC, 'index.html'), 'text/html; charset=utf-8');
   if (p === '/wallet' || p === '/wallet.html') return sendFile(res, path.join(PUBLIC, 'wallet.html'), 'text/html; charset=utf-8');
   if (p === '/success' || p === '/success.html') return sendFile(res, path.join(PUBLIC, 'success.html'), 'text/html; charset=utf-8');
+  if (p === '/owner' || p === '/owner.html') return sendFile(res, path.join(PUBLIC, 'owner.html'), 'text/html; charset=utf-8');
+  if (p === '/help-voice.mp3') return sendFile(res, path.join(PUBLIC, 'help-voice.mp3'), 'audio/mpeg');
   if (p === '/api/health') return sendJson(res, 200, { ok: true, app: 't-khan-wallet', simulation: true });
   if (p === '/api/packs') { const db = loadDb(); return sendJson(res, 200, { packs: allPacks(db), customPacks: db.customPacks }); }
   if (p === '/api/settings') { const db = loadDb(); return sendJson(res, 200, { customPacks: db.customPacks }); }
@@ -178,6 +224,119 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Buyer ko dikhne wale Easypaisa/JazzCash number (Khan settings mein khud deta hai)
+  if (p === '/api/payment-accounts') { const db = loadDb(); return sendJson(res, 200, { accounts: publicAccounts(db) }); }
+  if (p === '/api/owner/status') { const db = loadDb(); return sendJson(res, 200, { pinSet: !!db.owner.pinHash }); }
+  if (p === '/api/owner/setup' && req.method === 'POST') {
+    return readBody(req, res, 10000, data => {
+      const db = loadDb();
+      if (db.owner.pinHash) return sendJson(res, 400, { error: 'PIN pehle se set hai, login karo' });
+      const pin = String(data.pin || '');
+      if (!/^\d{4,8}$/.test(pin)) return sendJson(res, 400, { error: 'PIN 4 se 8 number ka rakho' });
+      db.owner.pinSalt = crypto.randomBytes(16).toString('hex');
+      db.owner.pinHash = hashPin(pin, db.owner.pinSalt);
+      saveDb(db);
+      sendJson(res, 200, { ok: true, token: newSession(), accounts: publicAccounts(db) });
+    });
+  }
+  if (p === '/api/owner/login' && req.method === 'POST') {
+    return readBody(req, res, 10000, data => {
+      const db = loadDb();
+      if (!db.owner.pinHash) return sendJson(res, 400, { error: 'Pehle apna PIN set karo' });
+      if (!pinOk(db, String(data.pin || ''))) return sendJson(res, 401, { error: 'PIN galat hai' });
+      sendJson(res, 200, { ok: true, token: newSession(), accounts: publicAccounts(db) });
+    });
+  }
+  if (p === '/api/owner/settings' && req.method === 'POST') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
+    return readBody(req, res, 10000, data => {
+      const db = loadDb();
+      const ep = cleanAccount(data.easypaisa), jc = cleanAccount(data.jazzcash);
+      for (const [name, a] of [['Easypaisa', ep], ['JazzCash', jc]]) {
+        if (a.number && a.number.replace(/\D/g, '').length < 10) return sendJson(res, 400, { error: name + ' number sahi likho' });
+      }
+      db.owner.easypaisa = ep; db.owner.jazzcash = jc;
+      if (data.newPin) {
+        const pin = String(data.newPin);
+        if (!/^\d{4,8}$/.test(pin)) return sendJson(res, 400, { error: 'PIN 4 se 8 number ka rakho' });
+        db.owner.pinSalt = crypto.randomBytes(16).toString('hex');
+        db.owner.pinHash = hashPin(pin, db.owner.pinSalt);
+      }
+      saveDb(db);
+      sendJson(res, 200, { ok: true, accounts: publicAccounts(db) });
+    });
+  }
+  if (p === '/api/owner/requests') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
+    const db = loadDb();
+    const list = db.requests.slice().reverse().slice(0, 100);
+    return sendJson(res, 200, { requests: list, pending: list.filter(x => x.status === 'pending').length });
+  }
+  const decide = p.match(/^\/api\/owner\/requests\/([A-Za-z0-9]+)\/(approve|reject)$/);
+  if (decide && req.method === 'POST') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
+    return readBody(req, res, 10000, () => {
+      const db = pruneExpired(loadDb());
+      const r = db.requests.find(x => x.id === decide[1]);
+      if (!r) return sendJson(res, 404, { error: 'Request nahi mili' });
+      if (r.status !== 'pending') return sendJson(res, 400, { error: 'Ye request pehle hi ' + r.status + ' hai' });
+      const now = Date.now();
+      if (decide[2] === 'approve') {
+        // Coins sirf approval par wallet mein, 5 minute reset approval se shuru
+        const purchase = {
+          id: 'TK' + now.toString(36).toUpperCase(), username: r.username, packId: r.packId,
+          coins: r.coins, pkr: r.pkr, method: r.method,
+          time: new Date(now).toISOString(), expiresAt: new Date(now + EXPIRY_MS).toISOString(),
+        };
+        db.purchases.push(purchase);
+        r.status = 'approved'; r.decidedAt = new Date(now).toISOString(); r.purchaseId = purchase.id;
+        r.screenshot = ''; // faisle ke baad screenshot hata do, db halka rahe
+        saveDb(db);
+        return sendJson(res, 200, { ok: true, request: r, purchase });
+      }
+      r.status = 'rejected'; r.decidedAt = new Date(now).toISOString(); r.screenshot = '';
+      saveDb(db);
+      sendJson(res, 200, { ok: true, request: r });
+    });
+  }
+  // Buyer: Easypaisa/JazzCash payment karke screenshot bheje, request pending jaye
+  if (p === '/api/requests' && req.method === 'POST') {
+    return readBody(req, res, 2600000, data => {
+      const username = normUsername(data.username);
+      const db = pruneExpired(loadDb());
+      const pack = allPacks(db).find(x => x.id === data.packId);
+      const method = ['Easypaisa', 'JazzCash'].includes(data.method) ? data.method : '';
+      if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
+      if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
+      if (!method) return sendJson(res, 400, { error: 'Easypaisa ya JazzCash select karo' });
+      const account = method === 'Easypaisa' ? db.owner.easypaisa : db.owner.jazzcash;
+      if (!account || !account.number) return sendJson(res, 400, { error: method + ' number abhi set nahi hai' });
+      const shot = String(data.screenshot || '');
+      const m = shot.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!m) return sendJson(res, 400, { error: 'Payment screenshot lagao' });
+      const bytes = Buffer.from(m[2], 'base64').length;
+      if (bytes < 1000 || bytes > 1600000) return sendJson(res, 400, { error: 'Screenshot bohat bara hai, chhota screenshot lagao' });
+      const now = Date.now();
+      const request = {
+        id: 'RQ' + now.toString(36).toUpperCase(), username, packId: pack.id,
+        coins: pack.coins, pkr: pack.pkr, method, screenshot: shot,
+        status: 'pending', time: new Date(now).toISOString(),
+      };
+      db.requests.push(request);
+      saveDb(db);
+      const { screenshot, ...safe } = request;
+      sendJson(res, 200, { ok: true, request: safe });
+    });
+  }
+  const reqStatus = p.match(/^\/api\/requests\/([A-Za-z0-9]+)$/);
+  if (reqStatus) {
+    const db = loadDb();
+    const r = db.requests.find(x => x.id === reqStatus[1]);
+    if (!r) return sendJson(res, 404, { error: 'Request nahi mili' });
+    const { screenshot, ...safe } = r;
+    return sendJson(res, 200, { request: safe });
+  }
+
   if (p === '/api/purchase' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 10000) req.destroy(); });
@@ -190,8 +349,10 @@ const server = http.createServer((req, res) => {
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
       // Payment option sirf naam save hota hai (simulation, real payment nahi)
-      const METHODS = ['Mastercard', 'Visa', 'Easypaisa', 'JazzCash'];
+      // Card simulation direct successful; Easypaisa/JazzCash screenshot + Owner approval se
+      const METHODS = ['Mastercard', 'Visa'];
       const method = METHODS.includes(data.method) ? data.method : '';
+      if (!method) return sendJson(res, 400, { error: 'Easypaisa/JazzCash ke liye screenshot bhejo' });
       const now = Date.now();
       const purchase = {
         id: 'TK' + now.toString(36).toUpperCase(),
