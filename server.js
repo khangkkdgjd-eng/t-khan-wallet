@@ -394,6 +394,25 @@ const server = http.createServer((req, res) => {
     const db = loadDb();
     return sendJson(res, 200, { packs: db.packs });
   }
+  // Naya pack add: alag endpoint, baqi rows ki ghalti isay nahi rok sakti.
+  // Add dabate hi pack visible save hota hai, buyer website par foran show.
+  if (p === '/api/owner/packs/add' && req.method === 'POST') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo — PIN se dobara login karo, phir pack add karo' });
+    return readBody(req, res, 50000, data => {
+      const clean = cleanPackInput({
+        coins: String((data && data.coins) || '').replace(/[^0-9]/g, ''),
+        pkr: String((data && data.pkr) || '').replace(/[^0-9]/g, ''),
+      });
+      if (!clean) return sendJson(res, 400, { error: 'Coins aur price Rs dono sahi number mein likho' });
+      const db = loadDb();
+      if (db.packs.length >= 50) return sendJson(res, 400, { error: 'Bohat zyada packs hain, pehle koi pack hatao' });
+      const pack = { id: 'c' + Date.now().toString(36) + db.packs.length, ...clean, visible: true, tag: 'My Pack', custom: true };
+      db.packs.push(pack);
+      db.customPacks = db.packs.filter(x => x.custom);
+      saveDb(db);
+      sendJson(res, 200, { ok: true, pack, packs: db.packs, visible: visiblePacks(db).length });
+    });
+  }
   if (p === '/api/owner/packs/save' && req.method === 'POST') {
     if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
     return readBody(req, res, 50000, data => {
