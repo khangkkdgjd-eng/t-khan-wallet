@@ -39,6 +39,27 @@ function loadDb() {
     db.packs = PACKS.map(p => ({ ...p, visible: true }))
       .concat(db.customPacks.map(p => ({ ...p, visible: p.visible !== false })));
   }
+  // Khan order 2026-12-30: usi price ratio (Rs 0.4/coin, 100k=Rs40k) par
+  // neeche packs 10 million tak page bhar do. Ek dafa migration: missing
+  // packs visible judte hain, existing duplicate nahi hote. Flag ke baad
+  // Owner Panel se hide/edit/delete karne par dobara nahi judenge.
+  if (!db.bigPacksV1) {
+    const BIG_PACKS = [
+      [900000, 360000], [1000000, 400000], [2000000, 800000],
+      [3000000, 1200000], [4000000, 1600000], [5000000, 2000000],
+      [6000000, 2400000], [7000000, 2800000], [8000000, 3200000],
+      [9000000, 3600000], [10000000, 4000000],
+    ];
+    for (const [coins, pkr] of BIG_PACKS) {
+      if (!db.packs.some(p => Number(p.coins) === coins)) {
+        db.packs.push({ id: 'bp' + coins, coins, pkr, visible: true, tag: 'My Pack', custom: true });
+      }
+    }
+    db.packs.sort((a, b) => Number(a.coins) - Number(b.coins));
+    db.customPacks = db.packs.filter(x => x.custom);
+    db.bigPacksV1 = true;
+    try { saveDb(db); } catch (e) { /* agli load par phir koshish hogi */ }
+  }
   if (!Array.isArray(db.requests)) db.requests = [];
   if (!db.owner || typeof db.owner !== 'object') db.owner = {};
   if (!db.owner.easypaisa) db.owner.easypaisa = { number: '', title: '' };
