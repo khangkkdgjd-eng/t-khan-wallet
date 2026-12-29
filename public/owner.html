@@ -33,9 +33,14 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
 .packrow.hidden-pack{opacity:.55;background:#fafafa}
 .packtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .packname{font-weight:800;font-size:15px}
-.switch{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;color:#0a8a3c;cursor:pointer;white-space:nowrap}
-.switch input{width:22px;height:22px;margin:0;accent-color:#0a8a3c;cursor:pointer}
+.switch{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#0a8a3c;cursor:pointer;white-space:nowrap;background:none;border:0;width:auto;margin:0;padding:2px}
+.switch .tick{width:44px;height:44px;border-radius:50%;background:#0a8a3c;color:#fff;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(10,138,60,.45);flex:none}
 .packrow.hidden-pack .switch{color:#999}
+.packrow.hidden-pack .switch .tick{background:#c9c9cf;box-shadow:none}
+.packrow.newflash{border-color:#0a8a3c;box-shadow:0 0 0 3px rgba(10,138,60,.35)}
+.addtick{display:none;align-items:center;gap:10px;margin-top:14px;background:#e7f9ee;border:2px solid #8fe0ae;border-radius:14px;padding:10px 14px;color:#0a8a3c;font-weight:800;font-size:15px}
+.addtick .tick{width:44px;height:44px;border-radius:50%;background:#0a8a3c;color:#fff;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none}
+#savePacksBtn{background:#f1f1f4;color:#555;font-size:14px;padding:11px}
 .packfields{display:flex;gap:10px}.packfields>div{flex:1}
 .packdel{background:#f1f1f4;color:#c00;padding:10px;font-size:14px;margin-top:10px}
 .addrow{display:flex;gap:10px}.addrow>div{flex:1}
@@ -72,6 +77,7 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
       <div><label>Coins</label><input id="packCoins" type="text" inputmode="numeric" placeholder="Coins likho"></div>
       <div><label>Price Rs</label><input id="packPrice" type="text" inputmode="numeric" placeholder="Price Rs likho"></div>
     </div>
+    <div class="addtick" id="addTick"><span class="tick">✓</span><span id="addTickText"></span></div>
     <button id="addPackBtn">➕ Pack Add Karo — Website Par Show Hoga</button>
     <button id="savePacksBtn">✓ Packs Save Karo — Buyer Ko Yehi Nazar Aayenge</button>
     <div class="msg" id="packMsg"></div>
@@ -113,12 +119,12 @@ function renderPackRows(){
   $('packList').innerHTML=packRows.length?packRows.map((p,i)=>
     '<div class="packrow'+(p.visible?'':' hidden-pack')+'">'+
     '<div class="packtop"><div class="packname">🪙 '+Number(p.coins||0).toLocaleString()+' Coins · Rs '+Number(p.pkr||0).toLocaleString()+'</div>'+
-    '<label class="switch"><input type="checkbox" data-vis="'+i+'"'+(p.visible?' checked':'')+'>'+(p.visible?'Show':'Hide')+'</label></div>'+
+    '<button type="button" class="switch" data-vis="'+i+'"><span class="tick">'+(p.visible?'✓':'✕')+'</span>'+(p.visible?'Show':'Hide')+'</button></div>'+
     '<div class="packfields"><div><label>Coins</label><input type="text" inputmode="numeric" data-coins="'+i+'" value="'+esc(p.coins)+'"></div>'+
     '<div><label>Price Rs</label><input type="text" inputmode="numeric" data-pkr="'+i+'" value="'+esc(p.pkr)+'"></div></div>'+
     '<button class="packdel" data-delpack="'+i+'">Pack Hatao</button></div>').join('')
     :'<div class="sub" style="margin-top:10px">Koi pack nahi hai — neeche naya pack jodo.</div>';
-  document.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>{syncPackRows();packRows[Number(c.dataset.vis)].visible=c.checked;renderPackRows();autoSavePacks();});
+  document.querySelectorAll('[data-vis]').forEach(c=>c.onclick=()=>{syncPackRows();const i=Number(c.dataset.vis);packRows[i].visible=!packRows[i].visible;renderPackRows();autoSavePacks();});
   document.querySelectorAll('[data-coins],[data-pkr]').forEach(inp=>inp.oninput=()=>{$('packMsg').textContent='Price likh rahe ho… khud save ho jayegi';clearTimeout(window._pkT);window._pkT=setTimeout(autoSavePacks,1200);});
   document.querySelectorAll('[data-delpack]').forEach(b=>b.onclick=()=>{syncPackRows();packRows.splice(Number(b.dataset.delpack),1);renderPackRows();$('packMsg').textContent='Pack hata diya — save ho raha hai…';autoSavePacks();});
 }
@@ -138,6 +144,13 @@ async function loadPacks(){
     renderPackRows();
   }catch(e){$('packMsg').textContent=e.message}
 }
+function refreshAddTick(){
+  const coins=parseNum($('packCoins').value),pkr=parseNum($('packPrice').value);
+  if(coins>0&&pkr>0){$('addTick').style.display='flex';$('addTickText').textContent=coins.toLocaleString()+' Coins · Rs '+pkr.toLocaleString()+' — neeche wala button dabao, website par Show ho jayega';}
+  else $('addTick').style.display='none';
+}
+$('packCoins').addEventListener('input',refreshAddTick);
+$('packPrice').addEventListener('input',refreshAddTick);
 $('addPackBtn').onclick=async()=>{
   const coins=parseNum($('packCoins').value);
   const pkr=parseNum($('packPrice').value);
@@ -149,7 +162,9 @@ $('addPackBtn').onclick=async()=>{
     const d=await api('/api/owner/packs/add',{method:'POST',body:JSON.stringify({coins,pkr})});
     packRows=(d.packs||[]).map(p=>({id:p.id,coins:p.coins,pkr:p.pkr,visible:p.visible!==false,custom:!!p.custom}));
     renderPackRows();
-    $('packCoins').value='';$('packPrice').value='';
+    $('packCoins').value='';$('packPrice').value='';refreshAddTick();
+    const rows=document.querySelectorAll('.packrow');
+    if(rows.length){rows[rows.length-1].classList.add('newflash');try{rows[rows.length-1].scrollIntoView({block:'center'})}catch(e){}}
     packSay('✓ Pack add ho gaya — website par show ho raha hai:<br>'+coins.toLocaleString()+' Coins · Rs '+pkr.toLocaleString(),true);
   }catch(e){
     packSay('⚠ Pack add nahi hua: '+esc(e.message));
