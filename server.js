@@ -1,7 +1,9 @@
 // T Khan — TikTok Coins (fun simulation) website + wallet
+// Link key sirf TikTok username hai. Gmail option khatam (Khan order 2026-12-29).
 // Coins sirf is website/wallet ke andar dikhte hain. Real TikTok coins nahi,
 // real paisa nahi. Doston ke chill/masti ke liye.
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
@@ -26,6 +28,10 @@ function loadDb() {
 }
 function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
 
+function normUsername(u) {
+  return String(u || '').trim().replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 40);
+}
+
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -39,14 +45,90 @@ function sendFile(res, file, type) {
   });
 }
 
+// ---- Public TikTok profile detail (no login, no bypass) ----
+// Pehle public profile page ke og: meta tags (avatar + "X Followers, Y Following,
+// Z Likes" description). Na mile to official oEmbed se sirf display name.
+// Counts na milen to fake number NAHI banate — detail:null wapas.
+const profileCache = new Map(); // username -> {time, data}
+function httpsGet(url, redirects) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      timeout: 7000,
+    }, r => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && redirects > 0) {
+        r.resume();
+        return resolve(httpsGet(new URL(r.headers.location, url).href, redirects - 1));
+      }
+      let body = '';
+      r.setEncoding('utf8');
+      r.on('data', c => { body += c; if (body.length > 600000) req.destroy(); });
+      r.on('end', () => resolve({ status: r.statusCode, body }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+function metaContent(html, prop) {
+  const re = new RegExp('<meta[^>]+(?:property|name)=["\']' + prop + '["\'][^>]*>', 'i');
+  const m = html.match(re);
+  if (!m) return '';
+  const c = m[0].match(/content=["']([^"']*)["']/i);
+  return c ? c[1].replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"') : '';
+}
+async function fetchProfile(username) {
+  const hit = profileCache.get(username.toLowerCase());
+  if (hit && Date.now() - hit.time < 10 * 60 * 1000) return hit.data;
+  let data = { username, found: false, displayName: '', avatar: '', followers: null, following: null, likes: null };
+  try {
+    const page = await httpsGet('https://www.tiktok.com/@' + encodeURIComponent(username), 3);
+    if (page.status === 200 && page.body) {
+      const title = metaContent(page.body, 'og:title');
+      const desc = metaContent(page.body, 'og:description');
+      const image = metaContent(page.body, 'og:image');
+      const counts = desc.match(/([\d.,]+[KMB]?)\s*Followers.*?([\d.,]+[KMB]?)\s*Following.*?([\d.,]+[KMB]?)\s*Likes/i);
+      if (title || counts) {
+        data.found = true;
+        data.displayName = title.replace(/\s*\(@[^)]*\).*$/, '').trim();
+        data.avatar = image || '';
+        if (counts) { data.followers = counts[1]; data.following = counts[2]; data.likes = counts[3]; }
+      }
+    }
+  } catch (e) { /* neeche oEmbed try hoga */ }
+  if (!data.found) {
+    try {
+      const oe = await httpsGet('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@' + username), 2);
+      if (oe.status === 200) {
+        const j = JSON.parse(oe.body);
+        if (j.author_name) { data.found = true; data.displayName = j.author_name; }
+      }
+    } catch (e) { /* detail nahi mili */ }
+  }
+  profileCache.set(username.toLowerCase(), { time: Date.now(), data });
+  return data;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
 
   if (p === '/' || p === '/index.html') return sendFile(res, path.join(PUBLIC, 'index.html'), 'text/html; charset=utf-8');
   if (p === '/wallet' || p === '/wallet.html') return sendFile(res, path.join(PUBLIC, 'wallet.html'), 'text/html; charset=utf-8');
+  if (p === '/success' || p === '/success.html') return sendFile(res, path.join(PUBLIC, 'success.html'), 'text/html; charset=utf-8');
   if (p === '/api/health') return sendJson(res, 200, { ok: true, app: 't-khan-wallet', simulation: true });
   if (p === '/api/packs') return sendJson(res, 200, { packs: PACKS });
+
+  if (p === '/api/profile') {
+    const username = normUsername(url.searchParams.get('username'));
+    if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
+    fetchProfile(username)
+      .then(d => sendJson(res, 200, d))
+      .catch(() => sendJson(res, 200, { username, found: false, displayName: '', avatar: '', followers: null, following: null, likes: null }));
+    return;
+  }
 
   if (p === '/api/purchase' && req.method === 'POST') {
     let body = '';
@@ -54,16 +136,14 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       let data;
       try { data = JSON.parse(body); } catch { return sendJson(res, 400, { error: 'Galat data' }); }
-      const gmail = String(data.gmail || '').trim().toLowerCase();
-      const username = String(data.username || '').trim().replace(/^@/, '');
+      const username = normUsername(data.username);
       const pack = PACKS.find(x => x.id === data.packId);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail)) return sendJson(res, 400, { error: 'Sahi Gmail likho' });
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
       const db = loadDb();
       const purchase = {
         id: 'TK' + Date.now().toString(36).toUpperCase(),
-        gmail, username, packId: pack.id, coins: pack.coins, pkr: pack.pkr,
+        username, packId: pack.id, coins: pack.coins, pkr: pack.pkr,
         time: new Date().toISOString(),
       };
       db.purchases.push(purchase);
@@ -74,18 +154,20 @@ const server = http.createServer((req, res) => {
   }
 
   if (p === '/api/wallet') {
-    const gmail = String(url.searchParams.get('gmail') || '').trim().toLowerCase();
-    if (!gmail) return sendJson(res, 400, { error: 'Gmail likho' });
+    const username = normUsername(url.searchParams.get('username'));
+    const gmail = String(url.searchParams.get('gmail') || '').trim().toLowerCase(); // purana link compat
+    if (!username && !gmail) return sendJson(res, 400, { error: 'Username likho' });
     const db = loadDb();
-    const mine = db.purchases.filter(x => x.gmail === gmail);
+    const mine = username
+      ? db.purchases.filter(x => String(x.username || '').toLowerCase() === username.toLowerCase())
+      : db.purchases.filter(x => x.gmail === gmail);
     const coins = mine.reduce((s, x) => s + x.coins, 0);
     const pkr = mine.reduce((s, x) => s + x.pkr, 0);
     return sendJson(res, 200, {
-      gmail,
-      username: mine.length ? mine[mine.length - 1].username : '',
+      username: username || (mine.length ? mine[mine.length - 1].username : ''),
       coins, pkr,
       usd: Math.round((pkr / 280) * 100) / 100,
-      transactions: mine.slice().reverse(),
+      transactions: mine.slice().reverse().map(x => ({ id: x.id, username: x.username, packId: x.packId, coins: x.coins, pkr: x.pkr, time: x.time })),
     });
   }
 
