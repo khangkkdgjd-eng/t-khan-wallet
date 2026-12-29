@@ -12,11 +12,8 @@ const PORT = process.env.PORT || 4173;
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data.json');
 const PUBLIC = path.join(__dirname, 'public');
 
+// Khan order 2026-12-29: chhote starting packs hata diye, sirf bade packs.
 const PACKS = [
-  { id: 'p70', coins: 70, pkr: 350 },
-  { id: 'p350', coins: 350, pkr: 1750, tag: 'Popular' },
-  { id: 'p700', coins: 700, pkr: 3500 },
-  { id: 'p1400', coins: 1400, pkr: 7000, tag: 'Best value' },
   { id: 'p3500', coins: 3500, pkr: 17500 },
   { id: 'p7000', coins: 7000, pkr: 35000 },
   { id: 'p17500', coins: 17500, pkr: 87500 },
@@ -108,6 +105,33 @@ function sendFile(res, file, type) {
     res.end(data);
   });
 }
+// Video ke liye Range support — phone par play/seek sahi chale
+function sendVideo(req, res, file) {
+  fs.stat(file, (err, st) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    const range = req.headers.range;
+    const m = range && range.match(/bytes=(\d*)-(\d*)/);
+    if (m) {
+      let start = m[1] ? parseInt(m[1], 10) : 0;
+      let end = m[2] ? parseInt(m[2], 10) : st.size - 1;
+      if (isNaN(start) || start < 0) start = 0;
+      if (isNaN(end) || end >= st.size) end = st.size - 1;
+      if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
+      res.writeHead(206, {
+        'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + st.size,
+        'Content-Length': end - start + 1, 'Cache-Control': 'public, max-age=86400',
+      });
+      fs.createReadStream(file, { start, end }).pipe(res);
+    } else {
+      res.writeHead(200, {
+        'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes',
+        'Content-Length': st.size, 'Cache-Control': 'public, max-age=86400',
+      });
+      fs.createReadStream(file).pipe(res);
+    }
+  });
+}
 
 // ---- Public TikTok profile detail (no login, no bypass) ----
 // Pehle public profile page ke og: meta tags (avatar + "X Followers, Y Following,
@@ -183,7 +207,8 @@ const server = http.createServer((req, res) => {
   if (p === '/wallet' || p === '/wallet.html') return sendFile(res, path.join(PUBLIC, 'wallet.html'), 'text/html; charset=utf-8');
   if (p === '/success' || p === '/success.html') return sendFile(res, path.join(PUBLIC, 'success.html'), 'text/html; charset=utf-8');
   if (p === '/owner' || p === '/owner.html') return sendFile(res, path.join(PUBLIC, 'owner.html'), 'text/html; charset=utf-8');
-  if (p === '/help-voice.mp3') return sendFile(res, path.join(PUBLIC, 'help-voice.mp3'), 'audio/mpeg');
+  if (p === '/help-video.mp4') return sendVideo(req, res, path.join(PUBLIC, 'help-video.mp4'));
+  if (p === '/help-video-poster.jpg') return sendFile(res, path.join(PUBLIC, 'help-video-poster.jpg'), 'image/jpeg');
   if (p === '/api/health') return sendJson(res, 200, { ok: true, app: 't-khan-wallet', simulation: true });
   if (p === '/api/packs') { const db = loadDb(); return sendJson(res, 200, { packs: allPacks(db), customPacks: db.customPacks }); }
   if (p === '/api/settings') { const db = loadDb(); return sendJson(res, 200, { customPacks: db.customPacks }); }
@@ -335,36 +360,6 @@ const server = http.createServer((req, res) => {
     if (!r) return sendJson(res, 404, { error: 'Request nahi mili' });
     const { screenshot, ...safe } = r;
     return sendJson(res, 200, { request: safe });
-  }
-
-  if (p === '/api/purchase' && req.method === 'POST') {
-    let body = '';
-    req.on('data', c => { body += c; if (body.length > 10000) req.destroy(); });
-    req.on('end', () => {
-      let data;
-      try { data = JSON.parse(body); } catch { return sendJson(res, 400, { error: 'Galat data' }); }
-      const username = normUsername(data.username);
-      const db = pruneExpired(loadDb());
-      const pack = allPacks(db).find(x => x.id === data.packId);
-      if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
-      if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
-      // Payment option sirf naam save hota hai (simulation, real payment nahi)
-      // Card simulation direct successful; Easypaisa/JazzCash screenshot + Owner approval se
-      const METHODS = ['Mastercard', 'Visa'];
-      const method = METHODS.includes(data.method) ? data.method : '';
-      if (!method) return sendJson(res, 400, { error: 'Easypaisa/JazzCash ke liye screenshot bhejo' });
-      const now = Date.now();
-      const purchase = {
-        id: 'TK' + now.toString(36).toUpperCase(),
-        username, packId: pack.id, coins: pack.coins, pkr: pack.pkr, method,
-        time: new Date(now).toISOString(),
-        expiresAt: new Date(now + EXPIRY_MS).toISOString(),
-      };
-      db.purchases.push(purchase);
-      saveDb(db);
-      sendJson(res, 200, { ok: true, purchase });
-    });
-    return;
   }
 
   if (p === '/api/wallet') {
