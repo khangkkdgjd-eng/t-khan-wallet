@@ -41,6 +41,18 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
 .bottombar .info .t{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bottombar .info .s{color:#888;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bottombar button{padding:15px 26px;border-radius:14px;font-size:16px}
+/* chhota pyara settings bar */
+.settingsbar{margin-top:16px;background:#fff;border-radius:99px;box-shadow:0 4px 24px rgba(0,0,0,.06);padding:8px 8px 8px 18px;display:flex;align-items:center;gap:10px}
+.settingsbar .st{flex:1;font-weight:800;font-size:15px}
+.settingsbar .ss{color:#999;font-size:12px;font-weight:400}
+.settingsbar button{border-radius:99px;padding:10px 18px;font-size:14px}
+.setpanel{display:none;margin-top:12px}
+.setpanel.open{display:block}
+.setrow{display:flex;gap:10px}
+.setrow input{flex:1;padding:13px;border:1.5px solid #e3e3e8;border-radius:12px;font-size:16px;min-width:0}
+.setpanel .add{width:100%;margin-top:12px;padding:14px;border-radius:13px;font-size:16px}
+.setnote{color:#999;font-size:12.5px;margin-top:10px;text-align:center;line-height:1.5}
+.pack .del{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#f1f1f4;color:#888;font-size:15px;line-height:26px;text-align:center;cursor:pointer;font-weight:700}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="tkGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe45c"/><stop offset=".55" stop-color="#ffc61a"/><stop offset="1" stop-color="#f59e00"/></linearGradient>
 <g id="tkNote"><ellipse cx="25" cy="44" rx="9" ry="7" transform="rotate(-18 25 44)"/><rect x="31" y="13" width="6.5" height="31" rx="3"/><path d="M37.5 13c.5 6 4.2 10 10.5 11.2v6.3c-4.3-.3-7.8-1.9-10.5-4.6z"/></g>
@@ -56,6 +68,19 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
 <div class="wrap">
 <span class="online">● ONLINE</span>
 <h1>TikTok Coins</h1><div class="sub">Coin packs · All prices in Pakistani Rupees (PKR)</div>
+
+<div class="settingsbar">
+  <div class="st">⚙ Settings<div class="ss">Apna pack khud likho</div></div>
+  <button id="setBtn">Pack Likho</button>
+</div>
+<div class="card setpanel" id="setPanel">
+  <div class="setrow">
+    <input id="customCoins" type="number" inputmode="numeric" placeholder="Coins likho">
+    <input id="customPrice" type="number" inputmode="numeric" placeholder="Price Rs likho">
+  </div>
+  <button class="add" id="addPack">Ye Pack Neeche Lagao</button>
+  <div class="setnote">Jo pack likhoge wahi neeche nazar aayega. Website dobara open karne par bhi wahi pack rahega, reset nahi hoga.</div>
+</div>
 
 <div class="step">— STEP 1 · SEARCH ID</div>
 <h2>Search TikTok ID username</h2>
@@ -83,7 +108,7 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
 
 <div class="msg" id="msg"></div>
 <a class="wallet" href="/wallet">Open My Wallet →</a>
-<div class="note">Fun simulation only — coins sirf is website aur wallet app ke andar dikhte hain.<br>Real TikTok coins nahi, real paisa nahi lagta.</div>
+<div class="note">Pack select karne ke baad coins wallet mein 5 minute nazar aayenge, phir khud reset ho jayenge.<br>Fun simulation only — coins sirf is website aur wallet app ke andar dikhte hain.<br>Real TikTok coins nahi, real paisa nahi lagta.</div>
 </div>
 
 <div class="bottombar"><div class="in">
@@ -103,15 +128,60 @@ function updateBar(){
   const u=cleanUser();
   $('barUser').textContent=u?('@'+u):'Pehle ID search karo';
 }
-fetch('/api/packs').then(r=>r.json()).then(({packs})=>{
-  const g=$('packs');
-  packs.forEach(p=>{
-    const d=document.createElement('div');d.className='pack';
-    d.innerHTML=(p.tag?'<span class="tag">'+p.tag+'</span>':'')+'<div class="coin"><svg aria-hidden="true"><use href="#tk-coin"/></svg></div><div class="n">'+p.coins.toLocaleString()+'</div><div class="p">Coins · Rs '+p.pkr.toLocaleString()+'</div>';
+let allPacks=[];
+function localCustom(){try{return JSON.parse(localStorage.getItem('tk_custom_packs')||'[]')}catch(e){return[]}}
+function saveLocalCustom(){localStorage.setItem('tk_custom_packs',JSON.stringify(allPacks.filter(p=>p.custom)))}
+function renderPacks(){
+  const g=$('packs');g.innerHTML='';
+  allPacks.forEach(p=>{
+    const d=document.createElement('div');d.className='pack'+(sel===p.id?' sel':'');
+    d.innerHTML=(p.tag?'<span class="tag">'+p.tag+'</span>':'')+(p.custom?'<span class="del" title="Pack hatao">×</span>':'')+'<div class="coin"><svg aria-hidden="true"><use href="#tk-coin"/></svg></div><div class="n">'+Number(p.coins).toLocaleString()+'</div><div class="p">Coins · Rs '+Number(p.pkr).toLocaleString()+'</div>';
     d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');updateBar()};
+    const del=d.querySelector('.del');
+    if(del)del.onclick=async e=>{
+      e.stopPropagation();
+      allPacks=allPacks.filter(x=>x.id!==p.id);
+      if(sel===p.id){sel=null;selPack=null;updateBar()}
+      saveLocalCustom();renderPacks();
+      try{await fetch('/api/settings/packs?id='+encodeURIComponent(p.id),{method:'DELETE'})}catch(err){}
+    };
     g.appendChild(d);
   });
-});
+}
+async function loadPacks(){
+  let serverPacks=[];
+  try{const r=await fetch('/api/packs');serverPacks=(await r.json()).packs||[]}catch(e){}
+  allPacks=serverPacks.slice();
+  // localStorage wala custom pack server par na ho to wapas save karo (reset na ho)
+  for(const lp of localCustom()){
+    if(!allPacks.some(p=>p.custom&&p.coins===lp.coins&&p.pkr===lp.pkr)){
+      try{
+        const r=await fetch('/api/settings/packs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coins:lp.coins,pkr:lp.pkr})});
+        const d=await r.json(); if(d.pack)allPacks.push(d.pack); else allPacks.push(lp);
+      }catch(e){allPacks.push(lp)}
+    }
+  }
+  saveLocalCustom();renderPacks();
+}
+loadPacks();
+$('setBtn').onclick=()=>$('setPanel').classList.toggle('open');
+$('addPack').onclick=async()=>{
+  const coins=Math.floor(Number($('customCoins').value));
+  const pkr=Math.floor(Number($('customPrice').value));
+  if(!coins||coins<1){$('msg').textContent='Pehle coins likho';return}
+  if(!pkr||pkr<1){$('msg').textContent='Pehle price Rs likho';return}
+  $('msg').textContent='';
+  let pack=null;
+  try{
+    const r=await fetch('/api/settings/packs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coins,pkr})});
+    const d=await r.json(); if(r.ok)pack=d.pack; else $('msg').textContent=d.error||'Masla ho gaya';
+  }catch(e){}
+  if(!pack)pack={id:'c'+Date.now().toString(36),coins,pkr,tag:'My Pack',custom:true};
+  allPacks.push(pack);saveLocalCustom();renderPacks();
+  sel=pack.id;selPack=pack;renderPacks();updateBar();
+  $('customCoins').value='';$('customPrice').value='';
+  $('packs').scrollIntoView({behavior:'smooth',block:'center'});
+};
 async function search(){
   const u=cleanUser();
   if(!u){$('msg').textContent='Pehle TikTok username likho';return}
