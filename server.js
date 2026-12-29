@@ -29,6 +29,13 @@ function loadDb() {
   catch { db = {}; }
   if (!Array.isArray(db.purchases)) db.purchases = [];
   if (!Array.isArray(db.customPacks)) db.customPacks = [];
+  // Khan order: sara pack control Owner Panel par. db.packs = sab packs,
+  // visible:true wale hi buyer link par nazar aate hain. Pehli dafa bade 4
+  // packs visible seed hote hain, purane custom packs bhi visible judte hain.
+  if (!Array.isArray(db.packs)) {
+    db.packs = PACKS.map(p => ({ ...p, visible: true }))
+      .concat(db.customPacks.map(p => ({ ...p, visible: p.visible !== false })));
+  }
   if (!Array.isArray(db.requests)) db.requests = [];
   if (!db.owner || typeof db.owner !== 'object') db.owner = {};
   if (!db.owner.easypaisa) db.owner.easypaisa = { number: '', title: '' };
@@ -36,7 +43,15 @@ function loadDb() {
   return db;
 }
 function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
-function allPacks(db) { return PACKS.concat(db.customPacks); }
+function allPacks(db) { return db.packs; }
+function visiblePacks(db) { return db.packs.filter(p => p.visible !== false); }
+function cleanPackInput(p) {
+  const coins = Math.floor(Number(p && p.coins));
+  const pkr = Math.floor(Number(p && p.pkr));
+  if (!coins || coins < 1 || coins > 10000000) return null;
+  if (!pkr || pkr < 1 || pkr > 10000000) return null;
+  return { coins, pkr };
+}
 function purchaseExpiry(x) {
   if (x.expiresAt) return new Date(x.expiresAt).getTime();
   return new Date(x.time).getTime() + EXPIRY_MS; // purani purchases bhi 5 min rule par
@@ -210,34 +225,72 @@ const server = http.createServer((req, res) => {
   if (p === '/help-video.mp4') return sendVideo(req, res, path.join(PUBLIC, 'help-video.mp4'));
   if (p === '/help-video-poster.jpg') return sendFile(res, path.join(PUBLIC, 'help-video-poster.jpg'), 'image/jpeg');
   if (p === '/api/health') return sendJson(res, 200, { ok: true, app: 't-khan-wallet', simulation: true });
-  if (p === '/api/packs') { const db = loadDb(); return sendJson(res, 200, { packs: allPacks(db), customPacks: db.customPacks }); }
-  if (p === '/api/settings') { const db = loadDb(); return sendJson(res, 200, { customPacks: db.customPacks }); }
+  // Buyer ko sirf Owner Panel mein select/show kiye hue packs nazar aate hain
+  if (p === '/api/packs') { const db = loadDb(); const v = visiblePacks(db); return sendJson(res, 200, { packs: v, customPacks: v.filter(x => x.custom) }); }
+  if (p === '/api/settings') { const db = loadDb(); return sendJson(res, 200, { customPacks: visiblePacks(db).filter(x => x.custom) }); }
 
-  // Settings: apna pack likho (coins + price). Server par save, reset nahi hota.
+  // Purana settings pack route ab sirf Owner login se chalta hai (buyer nahi)
   if (p === '/api/settings/packs' && req.method === 'POST') {
-    let body = '';
-    req.on('data', c => { body += c; if (body.length > 10000) req.destroy(); });
-    req.on('end', () => {
-      let data;
-      try { data = JSON.parse(body); } catch { return sendJson(res, 400, { error: 'Galat data' }); }
-      const coins = Math.floor(Number(data.coins));
-      const pkr = Math.floor(Number(data.pkr));
-      if (!coins || coins < 1 || coins > 10000000) return sendJson(res, 400, { error: 'Coins sahi likho' });
-      if (!pkr || pkr < 1 || pkr > 10000000) return sendJson(res, 400, { error: 'Price sahi likho' });
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
+    return readBody(req, res, 10000, data => {
+      const clean = cleanPackInput(data);
+      if (!clean) return sendJson(res, 400, { error: 'Coins aur price sahi likho' });
       const db = loadDb();
-      const pack = { id: 'c' + Date.now().toString(36), coins, pkr, tag: 'My Pack', custom: true };
-      db.customPacks.push(pack);
+      const pack = { id: 'c' + Date.now().toString(36), ...clean, tag: 'My Pack', custom: true, visible: true };
+      db.packs.push(pack);
+      db.customPacks = db.packs.filter(x => x.custom);
       saveDb(db);
-      sendJson(res, 200, { ok: true, pack, customPacks: db.customPacks });
+      sendJson(res, 200, { ok: true, pack, packs: db.packs });
     });
-    return;
   }
   if (p === '/api/settings/packs' && req.method === 'DELETE') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
     const id = String(url.searchParams.get('id') || '');
     const db = loadDb();
-    db.customPacks = db.customPacks.filter(x => x.id !== id);
+    db.packs = db.packs.filter(x => x.id !== id);
+    db.customPacks = db.packs.filter(x => x.custom);
     saveDb(db);
-    return sendJson(res, 200, { ok: true, customPacks: db.customPacks });
+    return sendJson(res, 200, { ok: true, packs: db.packs });
+  }
+
+  // ---- Owner Pack Control: sab packs, show/hide, edit, add/delete, save ----
+  if (p === '/api/owner/packs' && req.method === 'GET') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
+    const db = loadDb();
+    return sendJson(res, 200, { packs: db.packs });
+  }
+  if (p === '/api/owner/packs/save' && req.method === 'POST') {
+    if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
+    return readBody(req, res, 50000, data => {
+      const list = Array.isArray(data.packs) ? data.packs : null;
+      if (!list) return sendJson(res, 400, { error: 'Packs ki list bhejo' });
+      if (list.length > 50) return sendJson(res, 400, { error: 'Bohat zyada packs hain' });
+      const db = loadDb();
+      const old = new Map(db.packs.map(x => [x.id, x]));
+      const seen = new Set();
+      const packs = [];
+      for (const item of list) {
+        const clean = cleanPackInput(item);
+        if (!clean) return sendJson(res, 400, { error: 'Har pack ke coins aur price sahi likho' });
+        let id = String((item && item.id) || '');
+        if (!id || seen.has(id) || !/^[A-Za-z0-9_-]{1,40}$/.test(id)) {
+          id = 'c' + Date.now().toString(36) + packs.length;
+        }
+        seen.add(id);
+        const prev = old.get(id);
+        packs.push({
+          id, ...clean,
+          visible: !(item && item.visible === false),
+          ...(prev && prev.tag ? { tag: prev.tag } : (item && item.custom ? { tag: 'My Pack' } : {})),
+          ...(prev && prev.custom || item && item.custom ? { custom: true } : {}),
+        });
+      }
+      if (!packs.some(x => x.visible)) return sendJson(res, 400, { error: 'Kam se kam ek pack Show rakho, warna buyer ko koi pack nazar nahi aayega' });
+      db.packs = packs;
+      db.customPacks = packs.filter(x => x.custom);
+      saveDb(db);
+      sendJson(res, 200, { ok: true, packs: db.packs, visible: visiblePacks(db).length });
+    });
   }
 
   if (p === '/api/profile') {
@@ -329,7 +382,7 @@ const server = http.createServer((req, res) => {
     return readBody(req, res, 2600000, data => {
       const username = normUsername(data.username);
       const db = pruneExpired(loadDb());
-      const pack = allPacks(db).find(x => x.id === data.packId);
+      const pack = visiblePacks(db).find(x => x.id === data.packId); // hidden pack buy nahi ho sakta
       const method = ['Easypaisa', 'JazzCash'].includes(data.method) ? data.method : '';
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
