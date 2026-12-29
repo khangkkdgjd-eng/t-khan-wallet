@@ -186,13 +186,23 @@ function renderPacks(){
   });
 }
 async function loadPacks(){
-  let serverPacks=[];
-  try{const r=await fetch('/api/packs');serverPacks=(await r.json()).packs||[]}catch(e){}
+  let serverPacks=null;
+  try{const r=await fetch('/api/packs?t='+Date.now(),{cache:'no-store'});serverPacks=(await r.json()).packs||[]}catch(e){}
+  if(!serverPacks)return; // net masla ho to purani list rehne do
   // Sirf wahi packs jo Khan ne Owner Panel mein Show select kiye hain
+  const changed=JSON.stringify(serverPacks)!==JSON.stringify(allPacks);
   allPacks=serverPacks.slice();
-  renderPacks();
+  // Select kiya pack update/hide ho gaya ho to price bhi fresh kar do
+  if(sel){const fresh=allPacks.find(p=>p.id===sel);if(fresh){selPack=fresh}else{sel=null;selPack=null}}
+  if(changed){renderPacks();updateBar();if(typeof refreshPay==='function')refreshPay();}
 }
 loadPacks();
+// Khan APK/Owner Panel mein price badle to khuli website par bhi foran
+// nazar aaye — har 5 second fresh packs, page wapas khulne par bhi.
+setInterval(loadPacks,5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPacks()});
+window.addEventListener('pageshow',loadPacks);
+window.addEventListener('focus',loadPacks);
 async function search(){
   const u=cleanUser();
   if(!u){$('msg1').textContent='Pehle apni TikTok ID ka username likho';return}
