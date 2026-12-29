@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wallet — T Khan</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+  color:#000;min-height:100vh;
+  background:
+    radial-gradient(120% 42% at 0% 0%,rgba(178,232,240,.95) 0%,rgba(210,242,246,.55) 34%,rgba(255,255,255,0) 62%),
+    radial-gradient(120% 42% at 100% 0%,rgba(255,190,205,.95) 0%,rgba(255,220,228,.55) 36%,rgba(255,255,255,0) 64%),
+    linear-gradient(180deg,#f6fbfc 0%,#fdf7f8 26%,#f7f7f7 55%,#f4f4f4 100%);
+}
+.wrap{max-width:430px;margin:0 auto;padding:10px 18px 26px}
+/* top bar */
+.top{position:relative;display:flex;align-items:center;justify-content:center;height:44px}
+.back{position:absolute;left:-4px;top:50%;transform:translateY(-50%);display:flex;padding:6px;color:#000;text-decoration:none}
+.top .t{font-size:19px;font-weight:700;letter-spacing:.1px}
+.gear{position:absolute;right:-2px;top:50%;transform:translateY(-50%);display:flex;padding:4px;background:none;border:0;cursor:pointer;color:#000}
+/* balance */
+.bal{text-align:center;margin-top:30px;cursor:pointer}
+.bal .lab{font-size:16.5px;font-weight:400;color:#111;display:flex;align-items:center;justify-content:center;gap:7px}
+.bal .amtrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;margin-left:26px}
+.bal .amt{font-size:54px;line-height:1.08;font-weight:800;letter-spacing:-1.5px}
+.bal .chev{font-size:26px;font-weight:500;color:#111;margin-top:4px}
+/* identity: Gmail + username, same grey small style */
+.who{text-align:center;color:#8a8a8a;font-size:13.5px;margin-top:7px;min-height:17px;word-break:break-all;padding:0 8px}
+.who b{color:#555;font-weight:600}
+/* cards */
+.card{background:#fff;border-radius:16px;padding:17px 18px;margin-top:16px;box-shadow:0 1px 10px rgba(0,0,0,.025)}
+/* coins card */
+.coins{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding:16px 18px 15px;
+  background:linear-gradient(115deg,rgba(255,255,255,.92),rgba(250,244,250,.92));border:1px solid rgba(255,255,255,.9)}
+.coins .lab{display:flex;align-items:center;gap:7px;color:#8d8d8d;font-size:15.5px;font-weight:600}
+.coins .n{font-size:29px;font-weight:800;line-height:1.15;margin-top:5px;letter-spacing:-.3px}
+.coins .pack{color:#9a9a9a;font-size:12.5px;margin-top:3px}
+.coins .pack b{color:#666;font-weight:600}
+.get{display:flex;align-items:center;gap:6px;color:#fe2c55;font-weight:700;text-decoration:none;font-size:16.5px;white-space:nowrap;padding-left:10px}
+/* transactions */
+.row{display:flex;justify-content:space-between;align-items:center}
+.h{font-size:17.5px;font-weight:700}
+.view{color:#9b9b9b;text-decoration:none;font-size:15px;display:flex;align-items:center;gap:5px;background:none;border:0;cursor:pointer;font-family:inherit;padding:0}
+.view .chev{font-size:19px;line-height:1}
+.txs{display:none;margin-top:6px}
+.txs.open{display:block}
+.tx{border-top:1px solid #f2f2f2;padding:11px 0 3px;display:flex;justify-content:space-between;gap:12px;font-size:14.5px}
+.tx .s{color:#9a9a9a;font-size:12.5px;margin-top:2px;word-break:break-all}
+.tx .r{text-align:right;white-space:nowrap}
+/* offer */
+.offer{display:flex;justify-content:space-between;align-items:center;padding:20px 18px}
+.offer .h{display:flex;align-items:center;gap:7px}
+.offer .h .chev{font-size:20px;font-weight:500}
+.offer .s{color:#9a9a9a;margin-top:6px;font-size:14.5px}
+.badge{flex:none;width:72px;height:72px;margin:-6px -4px -6px 12px}
+/* services */
+.sl{color:#9a9a9a;font-size:15.5px;font-weight:600}
+.svc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;margin-top:20px}
+.svc .ic{width:56px;height:56px;margin:0 auto 10px;background:#f4f4f5;border-radius:15px;display:flex;align-items:center;justify-content:center}
+.svc .n{font-weight:600;font-size:14.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svc .n.wrap2{white-space:normal}
+/* footer */
+.foot{text-align:center;color:#b3b3b3;font-size:13px;line-height:1.5;margin-top:64px}
+.foot .sec{font-size:14px;color:#b9b9b9;display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:5px}
+.foot .sim{font-size:11.5px;color:#c2c2c2;margin-top:6px}
+/* gmail sheet */
+.sheetbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:20}
+.sheetbg.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#fff;border-radius:20px 20px 0 0;padding:22px 20px 30px;max-width:430px;margin:0 auto;transform:translateY(105%);transition:transform .25s}
+.sheet.open{transform:none}
+.sheet .h{font-size:18px}
+.sheet .s{color:#8a8a8a;font-size:13.5px;margin-top:5px;line-height:1.45}
+.sheet input{width:100%;padding:13px;border:1.5px solid #e5e5e8;border-radius:12px;font-size:16px;margin:14px 0 12px;font-family:inherit}
+.sheet button{width:100%;background:#fe2c55;color:#fff;border:0;border-radius:13px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
+</style></head><body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="/" aria-label="Back"><svg width="15" height="26" viewBox="0 0 15 26" fill="none"><path d="M13 2L3 13l10 11" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <div class="t">Wallet</div>
+    <button class="gear" id="gearBtn" aria-label="Settings"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 2.8c.7 0 1 .5 1.5 1.2.4.6.9.8 1.6.5.8-.3 1.4-.5 1.9.1.5.6.3 1.2.2 2-.1.7.2 1.2.8 1.5.8.4 1.4.7 1.5 1.5.1.8-.5 1.2-1.1 1.7-.5.5-.7 1-.4 1.7.3.8.5 1.4-.1 1.9-.6.5-1.2.3-2 .2-.7-.1-1.2.2-1.5.8-.4.8-.7 1.4-1.5 1.5-.8.1-1.2-.5-1.7-1.1-.5-.5-1-.7-1.7-.4-.8.3-1.4.5-1.9-.1-.5-.6-.3-1.2-.2-2 .1-.7-.2-1.2-.8-1.5-.8-.4-1.4-.7-1.5-1.5-.1-.8.5-1.2 1.1-1.7.5-.5.7-1 .4-1.7-.3-.8-.5-1.4.1-1.9.6-.5 1.2-.3 2-.2.7.1 1.2-.2 1.5-.8.4-.8.7-1.4 1.5-1.5.8-.1 1.2.5 1.7 1.1.5.5 1 .7 1.7.4.8-.3 1.4-.5 1.9.1" stroke="#000" stroke-width="1.6" stroke-linejoin="round" transform="translate(-1.2,-1.2) scale(1.1)"/><circle cx="12" cy="12" r="3.4" stroke="#000" stroke-width="1.6"/></svg></button>
+  </div>
+
+  <div class="bal" id="balTap" title="Gmail set karne ke liye tap karo">
+    <div class="lab">Estimated balance&nbsp; USD
+      <svg width="21" height="15" viewBox="0 0 24 17" fill="none"><path d="M1.5 8.5C4 4.6 7.7 2.2 12 2.2s8 2.4 10.5 6.3C20 12.4 16.3 14.8 12 14.8S4 12.4 1.5 8.5z" stroke="#111" stroke-width="1.8"/><circle cx="12" cy="8.5" r="3" stroke="#111" stroke-width="1.8"/></svg>
+    </div>
+    <div class="amtrow"><div class="amt" id="usd">0.00</div><div class="chev">›</div></div>
+  </div>
+  <div class="who" id="who"></div>
+
+  <div class="card coins">
+    <div>
+      <div class="lab">
+        <svg width="21" height="21" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f7b500"/><circle cx="12" cy="12" r="8.6" fill="#ffc61a"/><g fill="none" stroke-linecap="round"><path d="M13.4 5.4v8.2M13.4 5.4c.4 2.4 2 3.8 4.2 4" stroke="#25f4ee" stroke-width="2.6" transform="translate(-.8,0)"/><path d="M13.4 5.4v8.2M13.4 5.4c.4 2.4 2 3.8 4.2 4" stroke="#fe2c55" stroke-width="2.6" transform="translate(.8,0)"/><path d="M13.4 5.4v8.2M13.4 5.4c.4 2.4 2 3.8 4.2 4" stroke="#fff" stroke-width="2.6"/></g><ellipse cx="10.2" cy="15.6" rx="3.1" ry="2.5" fill="#fff"/></svg>
+        Coins
+      </div>
+      <div class="n" id="coins">0</div>
+      <div class="pack" id="packLine"></div>
+    </div>
+    <a class="get" href="/">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="#fe2c55"><path d="M20 7h-1.2A3.8 3.8 0 0 0 12 3.6 3.8 3.8 0 0 0 5.2 7H4a1 1 0 0 0-1 1v3h8V7h2v4h8V8a1 1 0 0 0-1-1zM8.6 5.4A1.9 1.9 0 0 1 11 7H7.6a1.9 1.9 0 0 1 1-1.6zm7.8 1.6H13a1.9 1.9 0 0 1 3.4 0zM3 13v7a1 1 0 0 0 1 1h7v-8H3zm10 8h7a1 1 0 0 0 1-1v-7h-8v8z"/></svg>
+      Get Coins
+      <svg width="19" height="14" viewBox="0 0 20 14" fill="none"><path d="M1 7h16M13 1.5L18.5 7 13 12.5" stroke="#fe2c55" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="row"><div class="h">Transactions</div>
+      <button class="view" id="viewAll">View all <span class="chev">›</span></button></div>
+    <div class="txs" id="txs"></div>
+  </div>
+
+  <div class="card offer">
+    <div>
+      <div class="h">First recharge offer <span class="chev">›</span></div>
+      <div class="s">Get Gifts and bonus Coins</div>
+    </div>
+    <svg class="badge" viewBox="0 0 100 100"><path d="M94.0,50.0 L95.6,52.0 L96.6,54.1 L96.8,56.2 L96.1,58.1 L94.5,59.9 L92.5,61.4 L90.4,62.7 L88.7,64.1 L87.7,65.6 L87.4,67.4 L87.6,69.6 L88.1,72.0 L88.5,74.5 L88.3,76.8 L87.4,78.7 L85.8,80.1 L83.6,80.8 L81.1,81.1 L78.6,81.3 L76.5,81.6 L74.8,82.4 L73.6,83.8 L72.8,85.8 L72.0,88.1 L71.1,90.4 L69.8,92.4 L68.1,93.6 L66.0,94.0 L63.7,93.5 L61.4,92.5 L59.2,91.4 L57.2,90.6 L55.3,90.5 L53.6,91.1 L51.8,92.4 L50.0,94.0 L48.0,95.6 L45.9,96.6 L43.8,96.8 L41.9,96.1 L40.1,94.5 L38.6,92.5 L37.3,90.4 L35.9,88.7 L34.4,87.7 L32.6,87.4 L30.4,87.6 L28.0,88.1 L25.5,88.5 L23.2,88.3 L21.3,87.4 L19.9,85.8 L19.2,83.6 L18.9,81.1 L18.7,78.6 L18.4,76.5 L17.6,74.8 L16.2,73.6 L14.2,72.8 L11.9,72.0 L9.6,71.1 L7.6,69.8 L6.4,68.1 L6.0,66.0 L6.5,63.7 L7.5,61.4 L8.6,59.2 L9.4,57.2 L9.5,55.3 L8.9,53.6 L7.6,51.8 L6.0,50.0 L4.4,48.0 L3.4,45.9 L3.2,43.8 L3.9,41.9 L5.5,40.1 L7.5,38.6 L9.6,37.3 L11.3,35.9 L12.3,34.4 L12.6,32.6 L12.4,30.4 L11.9,28.0 L11.5,25.5 L11.7,23.2 L12.6,21.3 L14.2,19.9 L16.4,19.2 L18.9,18.9 L21.4,18.7 L23.5,18.4 L25.2,17.6 L26.4,16.2 L27.2,14.2 L28.0,11.9 L28.9,9.6 L30.2,7.6 L31.9,6.4 L34.0,6.0 L36.3,6.5 L38.6,7.5 L40.8,8.6 L42.8,9.4 L44.7,9.5 L46.4,8.9 L48.2,7.6 L50.0,6.0 L52.0,4.4 L54.1,3.4 L56.2,3.2 L58.1,3.9 L59.9,5.5 L61.4,7.5 L62.7,9.6 L64.1,11.3 L65.6,12.3 L67.4,12.6 L69.6,12.4 L72.0,11.9 L74.5,11.5 L76.8,11.7 L78.7,12.6 L80.1,14.2 L80.8,16.4 L81.1,18.9 L81.3,21.4 L81.6,23.5 L82.4,25.2 L83.8,26.4 L85.8,27.2 L88.1,28.0 L90.4,28.9 L92.4,30.2 L93.6,31.9 L94.0,34.0 L93.5,36.3 L92.5,38.6 L91.4,40.8 L90.6,42.8 L90.5,44.7 L91.1,46.4 L92.4,48.2 Z" fill="#ff5c72"/><g fill="none" stroke="#fff" stroke-width="5"><ellipse cx="38" cy="32" rx="10" ry="8"/><ellipse cx="62" cy="32" rx="10" ry="8"/></g><g fill="#fff"><rect x="24" y="41" width="52" height="9" rx="2"/><rect x="29" y="54" width="18" height="24" rx="2"/><rect x="53" y="54" width="18" height="24" rx="2"/></g></svg>
+  </div>
+
+  <div class="card">
+    <div class="sl">Services</div>
+    <div class="svc">
+      <div>
+        <div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="#000"><path d="M8.2 2.8L12 6l3.8-3.2 1.4 1.6L14 7.2h3.4A2.6 2.6 0 0 1 20 9.8v8.4a2.6 2.6 0 0 1-2.6 2.6H6.6A2.6 2.6 0 0 1 4 18.2V9.8a2.6 2.6 0 0 1 2.6-2.6H10L6.8 4.4l1.4-1.6z"/><text x="12" y="17.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="#f4f4f5" font-family="Arial">$</text></svg></div>
+        <div class="n wrap2">LIVE<br>rewards</div>
+      </div>
+      <div>
+        <div class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="#000"><rect x="3" y="3" width="18" height="18" rx="5"/><g fill="#f4f4f5"><rect x="7" y="12.5" width="2.6" height="5" rx="1"/><rect x="10.7" y="9.5" width="2.6" height="8" rx="1"/><rect x="14.4" y="6.8" width="2.6" height="10.7" rx="1"/></g></svg></div>
+        <div class="n">Monetizat...</div>
+      </div>
+      <div>
+        <div class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="#000"><path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm6 4.2l1.7 3.5 3.8.5-2.8 2.7.7 3.8L12 15.9l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5L12 7.2z" fill-rule="evenodd"/><path d="M12 8.6l1.2 2.4 2.7.4-2 1.9.5 2.7L12 14.7l-2.4 1.3.5-2.7-2-1.9 2.7-.4L12 8.6z" fill="#f4f4f5"/></svg></div>
+        <div class="n wrap2">Subscripti...<br>Manager</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="sec">
+      <svg width="15" height="17" viewBox="0 0 24 27" fill="#c6c6c6"><path d="M12 1l9 3.4v8.1c0 6-3.8 10.7-9 13.5C6.8 23.2 3 18.5 3 12.5V4.4L12 1z"/></svg>
+      Secured by TikTok
+    </div>
+    Wallet is not a financial product. Details shown are for<br>information purposes only.
+    <div class="sim">Fun simulation — coins sirf is app ke andar dikhte hain.</div>
+  </div>
+</div>
+
+<div class="sheetbg" id="sheetBg"></div>
+<div class="sheet" id="sheet">
+  <div class="h">Apna Gmail likho</div>
+  <div class="s">Jo Gmail website par pack select karte waqt diya tha, wahi yahan likho — wahi pack aur coins yahan nazar aayenge.</div>
+  <input id="gmail" type="email" placeholder="yourname@gmail.com" autocomplete="email">
+  <button id="openBtn">Open Wallet</button>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function openSheet(){$('sheetBg').classList.add('open');$('sheet').classList.add('open');setTimeout(()=>$('gmail').focus(),260)}
+function closeSheet(){$('sheetBg').classList.remove('open');$('sheet').classList.remove('open')}
+$('gearBtn').onclick=openSheet;
+$('balTap').onclick=openSheet;
+$('sheetBg').onclick=closeSheet;
+$('viewAll').onclick=()=>$('txs').classList.toggle('open');
+
+function render(d){
+  $('usd').textContent=Number(d.usd||0).toFixed(2);
+  $('coins').textContent=Number(d.coins||0).toLocaleString('en-US');
+  // Gmail screen par nahi dikhta — sirf peeche link ke liye hai.
+  $('who').innerHTML=d.username?('<b>@'+escapeHtml(d.username)+'</b>'):'';
+  const tx=d.transactions||[];
+  if(tx.length){
+    const last=tx[0];
+    $('packLine').innerHTML='Selected pack: <b>'+Number(last.coins).toLocaleString('en-US')+' Coins</b> · Rs '+Number(last.pkr).toLocaleString('en-US');
+    $('txs').innerHTML=tx.map(t=>
+      '<div class="tx"><div><b>+'+Number(t.coins).toLocaleString('en-US')+' Coins pack</b>'+
+      '<div class="s">@'+escapeHtml(t.username||'')+'<br>'+new Date(t.time).toLocaleString()+'</div></div>'+
+      '<div class="r">Rs '+Number(t.pkr).toLocaleString('en-US')+'</div></div>').join('');
+  }else{
+    $('packLine').textContent='';
+    $('txs').innerHTML='<div class="tx"><div>Abhi koi transaction nahi<div class="s">Website se pack select karo, yahan nazar aayega.</div></div></div>';
+  }
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(gmail){
+  try{
+    const r=await fetch('/api/wallet?gmail='+encodeURIComponent(gmail));
+    const d=await r.json(); if(!r.ok)return false;
+    localStorage.setItem('tk_gmail',gmail);
+    render(d); closeSheet(); return true;
+  }catch(e){return false}
+}
+$('openBtn').onclick=()=>{const g=$('gmail').value.trim();if(g)load(g)};
+$('gmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('openBtn').click()});
+
+const q=new URLSearchParams(location.search);
+if(q.get('demo')==='1'){
+  render({gmail:'khan.demo@gmail.com',username:'khan.official',coins:1400,usd:25.00,
+    transactions:[{coins:1400,pkr:7000,gmail:'khan.demo@gmail.com',username:'khan.official',time:new Date().toISOString()}]});
+}else{
+  const g=q.get('gmail')||localStorage.getItem('tk_gmail');
+  if(g){$('gmail').value=g;load(g)}
+}
+</script></body></html>
