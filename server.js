@@ -9,7 +9,10 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 4173;
-const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data.json');
+// Persistent disk: Render par DATA_FILE=/data/data.json (mount /data).
+// DB_FILE purana naam bhi chalta hai. Bina env ke local data.json.
+const DB_FILE = process.env.DATA_FILE || process.env.DB_FILE || path.join(__dirname, 'data.json');
+try { fs.mkdirSync(path.dirname(DB_FILE), { recursive: true }); } catch (e) { /* saveDb phir koshish karega */ }
 const PUBLIC = path.join(__dirname, 'public');
 
 // Khan order 2026-12-29: chhote starting packs hata diye, sirf bade packs.
@@ -42,7 +45,10 @@ function loadDb() {
   if (!db.owner.jazzcash) db.owner.jazzcash = { number: '', title: '' };
   return db;
 }
-function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
+function saveDb(db) {
+  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+}
 function allPacks(db) { return db.packs; }
 function visiblePacks(db) { return db.packs.filter(p => p.visible !== false); }
 function cleanPackInput(p) {
