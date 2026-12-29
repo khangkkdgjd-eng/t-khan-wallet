@@ -72,8 +72,10 @@ function pruneExpired(db) {
 }
 
 // ---- Owner PIN (Khan khud set karta hai, chat mein kabhi nahi) ----
-// PIN sirf salted scrypt hash mein save hota hai. Session token memory mein hai.
-const ownerSessions = new Map(); // token -> expiry
+// PIN sirf salted scrypt hash mein save hota hai.
+// Session disk par save hai (token ka hash) — deploy/restart par Khan ka
+// login khatam nahi hoga, warna khula panel Save par chup chaap fail hota tha
+// aur price website par show nahi hoti thi (2026-12-29 wala masla).
 function hashPin(pin, salt) { return crypto.scryptSync(String(pin), salt, 64).toString('hex'); }
 function pinOk(db, pin) {
   if (!db.owner.pinHash || !db.owner.pinSalt) return false;
@@ -81,16 +83,24 @@ function pinOk(db, pin) {
   const saved = Buffer.from(db.owner.pinHash, 'hex');
   return h.length === saved.length && crypto.timingSafeEqual(h, saved);
 }
+function tokenHash(token) { return crypto.createHash('sha256').update(String(token)).digest('hex'); }
 function newSession() {
   const token = crypto.randomBytes(32).toString('hex');
-  ownerSessions.set(token, Date.now() + 12 * 60 * 60 * 1000);
+  const db = loadDb();
+  if (!Array.isArray(db.owner.sessions)) db.owner.sessions = [];
+  const now = Date.now();
+  db.owner.sessions = db.owner.sessions.filter(s => s && s.exp > now).slice(-9);
+  db.owner.sessions.push({ hash: tokenHash(token), exp: now + 12 * 60 * 60 * 1000 });
+  saveDb(db);
   return token;
 }
 function ownerAuth(req) {
   const token = String(req.headers['x-owner-token'] || '');
-  const exp = ownerSessions.get(token);
-  if (!exp || exp < Date.now()) { ownerSessions.delete(token); return false; }
-  return true;
+  if (!token) return false;
+  const db = loadDb();
+  const sessions = Array.isArray(db.owner.sessions) ? db.owner.sessions : [];
+  const h = tokenHash(token);
+  return sessions.some(s => s && s.hash === h && s.exp > Date.now());
 }
 function readBody(req, res, limit, cb) {
   let body = '';
