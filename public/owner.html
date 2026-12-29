@@ -52,6 +52,16 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
   </div>
 
   <div class="card">
+    <div class="h">🪙 Apna pack likho</div>
+    <div class="sub">Jo pack yahan likhoge wahi buyer ko packs mein nazar aayega. Buyer page par settings nahi hai — sirf yahan Owner Panel mein hai.</div>
+    <label>Coins</label><input id="packCoins" type="number" inputmode="numeric" placeholder="Coins likho">
+    <label>Price Rs</label><input id="packPrice" type="number" inputmode="numeric" placeholder="Price Rs likho">
+    <button id="addPackBtn">Ye Pack Buyer Page Par Lagao</button>
+    <div class="msg" id="packMsg"></div>
+    <div id="myPacks"></div>
+  </div>
+
+  <div class="card">
     <div class="h">📸 Payment requests <span id="pendingCount"></span></div>
     <div class="sub">Screenshot dekh kar Successful ya Reject karo. Successful par coins buyer ke wallet mein 5 minute ke liye jayenge.</div>
     <div id="requests"></div>
@@ -79,8 +89,40 @@ function showPanel(accounts){
     $('epNumber').value=accounts.easypaisa.number||'';$('epTitle').value=accounts.easypaisa.title||'';
     $('jcNumber').value=accounts.jazzcash.number||'';$('jcTitle').value=accounts.jazzcash.title||'';
   }
-  loadRequests();
+  loadRequests();loadMyPacks();
 }
+async function loadMyPacks(){
+  try{
+    const d=await api('/api/settings');
+    const list=d.customPacks||[];
+    $('myPacks').innerHTML=list.length?list.map(p=>
+      '<div class="req"><div class="t">'+Number(p.coins).toLocaleString()+' Coins · Rs '+Number(p.pkr).toLocaleString()+
+      '</div><div class="decide"><button class="reject" data-del="'+p.id+'">Pack Hatao</button></div></div>').join('')
+      :'<div class="sub" style="margin-top:10px">Abhi apna koi pack nahi likha.</div>';
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true;
+      try{await api('/api/settings/packs?id='+encodeURIComponent(b.dataset.del),{method:'DELETE'});loadMyPacks();}
+      catch(e){alert(e.message);b.disabled=false;}
+    });
+  }catch(e){}
+}
+$('addPackBtn').onclick=async()=>{
+  const coins=Math.floor(Number($('packCoins').value));
+  const pkr=Math.floor(Number($('packPrice').value));
+  if(!coins||coins<1){$('packMsg').textContent='Pehle coins likho';return}
+  if(!pkr||pkr<1){$('packMsg').textContent='Pehle price Rs likho';return}
+  $('addPackBtn').disabled=true;$('packMsg').textContent='';
+  try{
+    const d=await api('/api/settings/packs',{method:'POST',body:JSON.stringify({coins,pkr})});
+    // is phone par bhi yaad rakho taaki server restart par pack wapas aa jaye
+    let local=[];try{local=JSON.parse(localStorage.getItem('tk_custom_packs')||'[]')}catch(e){}
+    local.push(d.pack);localStorage.setItem('tk_custom_packs',JSON.stringify(local));
+    $('packCoins').value='';$('packPrice').value='';
+    $('packMsg').innerHTML='<span class="ok">✓ Pack lag gaya — buyer ko packs mein nazar aayega</span>';
+    loadMyPacks();
+  }catch(e){$('packMsg').textContent=e.message}
+  $('addPackBtn').disabled=false;
+};
 async function init(){
   try{
     const d=await api('/api/owner/status');pinSet=d.pinSet;
