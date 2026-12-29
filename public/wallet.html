@@ -25,7 +25,7 @@ body{
 .bal .amtrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;margin-left:26px}
 .bal .amt{font-size:54px;line-height:1.08;font-weight:800;letter-spacing:-1.5px}
 .bal .chev{font-size:26px;font-weight:500;color:#111;margin-top:4px}
-/* identity: Gmail + username, same grey small style */
+/* identity: sirf username */
 .who{text-align:center;color:#8a8a8a;font-size:13.5px;margin-top:7px;min-height:17px;word-break:break-all;padding:0 8px}
 .who b{color:#555;font-weight:600}
 /* cards */
@@ -64,7 +64,7 @@ body{
 .foot{text-align:center;color:#b3b3b3;font-size:13px;line-height:1.5;margin-top:64px}
 .foot .sec{font-size:14px;color:#b9b9b9;display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:5px}
 .foot .sim{font-size:11.5px;color:#c2c2c2;margin-top:6px}
-/* gmail sheet */
+/* username sheet */
 .sheetbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:20}
 .sheetbg.open{display:block}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#fff;border-radius:20px 20px 0 0;padding:22px 20px 30px;max-width:430px;margin:0 auto;transform:translateY(105%);transition:transform .25s}
@@ -74,6 +74,19 @@ body{
 .sheet input{width:100%;padding:13px;border:1.5px solid #e5e5e8;border-radius:12px;font-size:16px;margin:14px 0 12px;font-family:inherit}
 .sheet button{width:100%;background:#fe2c55;color:#fff;border:0;border-radius:13px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
 </style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="tkGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe45c"/><stop offset=".55" stop-color="#ffc61a"/><stop offset="1" stop-color="#f59e00"/></linearGradient>
+<g id="tkNote"><ellipse cx="25" cy="44" rx="9" ry="7" transform="rotate(-18 25 44)"/><rect x="31" y="13" width="6.5" height="31" rx="3"/><path d="M37.5 13c.5 6 4.2 10 10.5 11.2v6.3c-4.3-.3-7.8-1.9-10.5-4.6z"/></g>
+<symbol id="tk-coin" viewBox="0 0 64 64">
+<circle cx="32" cy="32" r="30" fill="#e8930c"/>
+<circle cx="32" cy="32" r="28.4" fill="url(#tkGold)"/>
+<circle cx="32" cy="32" r="23.6" fill="#ffcf2e" stroke="#e8930c" stroke-width="1.8" stroke-opacity=".55"/>
+<ellipse cx="23" cy="18" rx="13" ry="6.5" fill="#fff" opacity=".32" transform="rotate(-25 23 18)"/>
+<use href="#tkNote" fill="#25f4ee" transform="translate(-1.7,0)"/>
+<use href="#tkNote" fill="#fe2c55" transform="translate(1.7,0)"/>
+<use href="#tkNote" fill="#fff"/>
+</symbol></defs></svg>
+
 <div class="wrap">
   <div class="top">
     <a class="back" href="/" aria-label="Back"><svg width="15" height="26" viewBox="0 0 15 26" fill="none"><path d="M13 2L3 13l10 11" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -81,7 +94,7 @@ body{
     <button class="gear" id="gearBtn" aria-label="Settings"><svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M12 2.8c.7 0 1 .5 1.5 1.2.4.6.9.8 1.6.5.8-.3 1.4-.5 1.9.1.5.6.3 1.2.2 2-.1.7.2 1.2.8 1.5.8.4 1.4.7 1.5 1.5.1.8-.5 1.2-1.1 1.7-.5.5-.7 1-.4 1.7.3.8.5 1.4-.1 1.9-.6.5-1.2.3-2 .2-.7-.1-1.2.2-1.5.8-.4.8-.7 1.4-1.5 1.5-.8.1-1.2-.5-1.7-1.1-.5-.5-1-.7-1.7-.4-.8.3-1.4.5-1.9-.1-.5-.6-.3-1.2-.2-2 .1-.7-.2-1.2-.8-1.5-.8-.4-1.4-.7-1.5-1.5-.1-.8.5-1.2 1.1-1.7.5-.5.7-1 .4-1.7-.3-.8-.5-1.4.1-1.9.6-.5 1.2-.3 2-.2.7.1 1.2-.2 1.5-.8.4-.8.7-1.4 1.5-1.5.8-.1 1.2.5 1.7 1.1.5.5 1 .7 1.7.4.8-.3 1.4-.5 1.9.1" stroke="#000" stroke-width="1.6" stroke-linejoin="round" transform="translate(-1.2,-1.2) scale(1.1)"/><circle cx="12" cy="12" r="3.4" stroke="#000" stroke-width="1.6"/></svg></button>
   </div>
 
-  <div class="bal" id="balTap" title="Gmail set karne ke liye tap karo">
+  <div class="bal" id="balTap" title="Username set karne ke liye tap karo">
     <div class="lab">Estimated balance&nbsp; USD
       <svg width="21" height="15" viewBox="0 0 24 17" fill="none"><path d="M1.5 8.5C4 4.6 7.7 2.2 12 2.2s8 2.4 10.5 6.3C20 12.4 16.3 14.8 12 14.8S4 12.4 1.5 8.5z" stroke="#111" stroke-width="1.8"/><circle cx="12" cy="8.5" r="3" stroke="#111" stroke-width="1.8"/></svg>
     </div>
@@ -92,7 +105,7 @@ body{
   <div class="card coins">
     <div>
       <div class="lab">
-        <svg width="21" height="21" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f7b500"/><circle cx="12" cy="12" r="8.6" fill="#ffc61a"/><g fill="none" stroke-linecap="round"><path d="M13.4 5.4v8.2M13.4 5.4c.4 2.4 2 3.8 4.2 4" stroke="#25f4ee" stroke-width="2.6" transform="translate(-.8,0)"/><path d="M13.4 5.4v8.2M13.4 5.4c.4 2.4 2 3.8 4.2 4" stroke="#fe2c55" stroke-width="2.6" transform="translate(.8,0)"/><path d="M13.4 5.4v8.2M13.4 5.4c.4 2.4 2 3.8 4.2 4" stroke="#fff" stroke-width="2.6"/></g><ellipse cx="10.2" cy="15.6" rx="3.1" ry="2.5" fill="#fff"/></svg>
+        <svg width="21" height="21" aria-hidden="true"><use href="#tk-coin"/></svg>
         Coins
       </div>
       <div class="n" id="coins">0</div>
@@ -149,15 +162,15 @@ body{
 
 <div class="sheetbg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
-  <div class="h">Apna Gmail likho</div>
-  <div class="s">Jo Gmail website par pack select karte waqt diya tha, wahi yahan likho — wahi pack aur coins yahan nazar aayenge.</div>
-  <input id="gmail" type="email" placeholder="yourname@gmail.com" autocomplete="email">
+  <div class="h">Apna TikTok username likho</div>
+  <div class="s">Jo ID website par pack select karte waqt di thi, wahi username yahan likho — wahi pack aur coins yahan nazar aayenge.</div>
+  <input id="username" type="text" placeholder="@username" autocomplete="off" autocapitalize="none">
   <button id="openBtn">Open Wallet</button>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
-function openSheet(){$('sheetBg').classList.add('open');$('sheet').classList.add('open');setTimeout(()=>$('gmail').focus(),260)}
+function openSheet(){$('sheetBg').classList.add('open');$('sheet').classList.add('open');setTimeout(()=>$('username').focus(),260)}
 function closeSheet(){$('sheetBg').classList.remove('open');$('sheet').classList.remove('open')}
 $('gearBtn').onclick=openSheet;
 $('balTap').onclick=openSheet;
@@ -167,7 +180,6 @@ $('viewAll').onclick=()=>$('txs').classList.toggle('open');
 function render(d){
   $('usd').textContent=Number(d.usd||0).toFixed(2);
   $('coins').textContent=Number(d.coins||0).toLocaleString('en-US');
-  // Gmail screen par nahi dikhta — sirf peeche link ke liye hai.
   $('who').innerHTML=d.username?('<b>@'+escapeHtml(d.username)+'</b>'):'';
   const tx=d.transactions||[];
   if(tx.length){
@@ -183,23 +195,23 @@ function render(d){
   }
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function load(gmail){
+async function load(username){
   try{
-    const r=await fetch('/api/wallet?gmail='+encodeURIComponent(gmail));
+    const r=await fetch('/api/wallet?username='+encodeURIComponent(username.replace(/^@/,'')));
     const d=await r.json(); if(!r.ok)return false;
-    localStorage.setItem('tk_gmail',gmail);
+    localStorage.setItem('tk_username',username.replace(/^@/,''));
     render(d); closeSheet(); return true;
   }catch(e){return false}
 }
-$('openBtn').onclick=()=>{const g=$('gmail').value.trim();if(g)load(g)};
-$('gmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('openBtn').click()});
+$('openBtn').onclick=()=>{const u=$('username').value.trim();if(u)load(u)};
+$('username').addEventListener('keydown',e=>{if(e.key==='Enter')$('openBtn').click()});
 
 const q=new URLSearchParams(location.search);
 if(q.get('demo')==='1'){
-  render({gmail:'khan.demo@gmail.com',username:'khan.official',coins:1400,usd:25.00,
-    transactions:[{coins:1400,pkr:7000,gmail:'khan.demo@gmail.com',username:'khan.official',time:new Date().toISOString()}]});
+  render({username:'khan.official',coins:1400,usd:25.00,
+    transactions:[{coins:1400,pkr:7000,username:'khan.official',time:new Date().toISOString()}]});
 }else{
-  const g=q.get('gmail')||localStorage.getItem('tk_gmail');
-  if(g){$('gmail').value=g;load(g)}
+  const u=q.get('username')||localStorage.getItem('tk_username');
+  if(u){$('username').value=u;load(u)}
 }
 </script></body></html>
