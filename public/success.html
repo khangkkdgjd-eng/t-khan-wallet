@@ -10,7 +10,7 @@ body{margin:0;background:linear-gradient(160deg,#e8fbff,#fff 45%,#ffe9f0);color:
 h1{font-size:27px;margin:12px 0 6px}
 .sub{color:#666;font-size:15px;line-height:1.5}
 .card{background:#fff;border-radius:18px;padding:22px 16px;box-shadow:0 4px 24px rgba(0,0,0,.06);margin-top:24px}
-.card .coin{font-size:44px}
+.card .coin{line-height:0}.card .coin svg{width:56px;height:56px}
 .card .n{font-size:34px;font-weight:800;margin-top:4px}
 .card .p{color:#777;font-size:15px;margin-top:2px}
 .card .u{font-size:17px;font-weight:700;margin-top:14px}
@@ -18,12 +18,24 @@ h1{font-size:27px;margin:12px 0 6px}
 a.btn{display:block;margin-top:24px;background:#fe2c55;color:#fff;border-radius:14px;padding:16px;font-size:17px;font-weight:800;text-decoration:none}
 a.home{display:block;margin-top:16px;color:#fe2c55;font-weight:800;text-decoration:none;font-size:16px}
 .note{margin-top:26px;color:#999;font-size:12px;line-height:1.5}
-</style></head><body><div class="wrap">
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="tkGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe45c"/><stop offset=".55" stop-color="#ffc61a"/><stop offset="1" stop-color="#f59e00"/></linearGradient>
+<g id="tkNote"><ellipse cx="25" cy="44" rx="9" ry="7" transform="rotate(-18 25 44)"/><rect x="31" y="13" width="6.5" height="31" rx="3"/><path d="M37.5 13c.5 6 4.2 10 10.5 11.2v6.3c-4.3-.3-7.8-1.9-10.5-4.6z"/></g>
+<symbol id="tk-coin" viewBox="0 0 64 64">
+<circle cx="32" cy="32" r="30" fill="#e8930c"/>
+<circle cx="32" cy="32" r="28.4" fill="url(#tkGold)"/>
+<circle cx="32" cy="32" r="23.6" fill="#ffcf2e" stroke="#e8930c" stroke-width="1.8" stroke-opacity=".55"/>
+<ellipse cx="23" cy="18" rx="13" ry="6.5" fill="#fff" opacity=".32" transform="rotate(-25 23 18)"/>
+<use href="#tkNote" fill="#25f4ee" transform="translate(-1.7,0)"/>
+<use href="#tkNote" fill="#fe2c55" transform="translate(1.7,0)"/>
+<use href="#tkNote" fill="#fff"/>
+</symbol></defs></svg>
+<div class="wrap">
 <div class="tick">✓</div>
 <h1>Successful!</h1>
 <div class="sub" id="line">Ye points is ID par successful ho gaye hain.</div>
 <div class="card">
-  <div class="coin">🪙</div>
+  <div class="coin"><svg aria-hidden="true"><use href="#tk-coin"/></svg></div>
   <div class="n" id="coins">0 Coins</div>
   <div class="p" id="pack">Coin pack</div>
   <div class="u" id="user">@username</div>
