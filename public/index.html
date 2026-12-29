@@ -49,6 +49,18 @@ button:disabled{opacity:.5}
 .ep{color:#4cb050;font-size:23px;font-weight:900}.ep b{color:#2e7d32}
 .jc{color:#d71920;font-size:23px;font-weight:900}.jc b{color:#8e0e13}
 .paybtn{width:100%;margin-top:16px;padding:16px;border-radius:14px;font-size:17px}
+.manual{display:none;margin-top:16px;text-align:left}
+.manual.open{display:block}
+.manual .mh{font-weight:800;font-size:17px}
+.manual .ms{color:#777;font-size:13.5px;margin-top:4px;line-height:1.5}
+.acct{display:flex;align-items:center;gap:12px;background:#f7f7f9;border-radius:14px;padding:14px;margin-top:12px}
+.acct .an{flex:1;min-width:0}
+.acct .num{font-size:21px;font-weight:800;letter-spacing:.4px;word-break:break-all}
+.acct .tit{color:#777;font-size:13.5px;margin-top:2px}
+.acct button{border-radius:11px;padding:11px 16px;font-size:14.5px;flex:none}
+.shot{margin-top:14px;border:2px dashed #e3e3e8;border-radius:14px;padding:18px;text-align:center;color:#888;font-size:15px;cursor:pointer}
+.shot img{max-width:100%;border-radius:10px;display:block;margin:0 auto}
+.shot .st{font-weight:800;color:#161823}
 /* purchasing process overlay */
 .overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:50;align-items:center;justify-content:center;padding:24px}
 .overlay.open{display:flex}
@@ -115,6 +127,7 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
   </div>
   <button class="add" id="addPack">Ye Pack Neeche Lagao</button>
   <div class="setnote">Jo pack likhoge wahi neeche nazar aayega. Website dobara open karne par bhi wahi pack rahega, reset nahi hoga.</div>
+  <a href="/owner" style="display:block;text-align:center;margin-top:14px;background:#161823;color:#fff;border-radius:13px;padding:14px;font-weight:800;text-decoration:none">🔐 Owner Panel — Easypaisa / JazzCash number + screenshot approve</a>
 </div>
 
 <div class="step">— STEP 1 · SEARCH ID</div>
@@ -159,8 +172,22 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
     <div class="payopt" data-method="Easypaisa"><div class="plogo"><span class="ep">easy<b>paisa</b></span></div><div class="pname">Easypaisa</div><div class="psub">Mobile account</div></div>
     <div class="payopt" data-method="JazzCash"><div class="plogo"><span class="jc">Jazz<b>Cash</b></span></div><div class="pname">JazzCash</div><div class="psub">Mobile account</div></div>
   </div>
+  <div class="card manual" id="manualBox">
+    <div class="mh" id="manualTitle">Payment karo</div>
+    <div class="ms" id="manualSub">Is number par pack ki payment bhejo, phir screenshot lagao. Owner screenshot dekh kar Successful karega, tab coins wallet mein aayenge.</div>
+    <div class="acct">
+      <div class="an"><div class="num" id="acctNumber">—</div><div class="tit" id="acctTitle"></div></div>
+      <button type="button" id="copyBtn">Copy</button>
+    </div>
+    <div class="shot" id="shotBox">
+      <div class="st">📸 Payment screenshot lagao</div>
+      <div>Yahan tap karke screenshot select karo</div>
+      <img id="shotImg" alt="" style="display:none;margin-top:12px">
+    </div>
+    <input type="file" id="shotFile" accept="image/*" style="display:none">
+  </div>
   <button class="paybtn" id="payBtn" disabled>Payment option select karo</button>
-  <div class="setnote">Fun simulation hai — card number nahi manga jayega, real paisa nahi katega.</div>
+  <div class="setnote" id="payNote">Card simulation hai — card number nahi manga jayega. Easypaisa/JazzCash par asal payment screenshot Owner approve karega.</div>
 </div>
 
 <div class="msg" id="msg"></div>
@@ -290,28 +317,88 @@ $('searchBtn').onclick=search;
 $('username').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
 $('username').addEventListener('input',updateBar);
 // Next -> payment options (Mastercard / Visa / Easypaisa / JazzCash)
-let payMethod='';
+let payMethod='', accounts=null, shotData='';
+async function loadAccounts(){
+  try{const r=await fetch('/api/payment-accounts');accounts=(await r.json()).accounts}catch(e){accounts=null}
+}
+loadAccounts();
+function isManual(){return payMethod==='Easypaisa'||payMethod==='JazzCash'}
+function refreshPay(){
+  const manual=isManual();
+  $('manualBox').classList.toggle('open',manual);
+  if(manual){
+    const a=accounts?(payMethod==='Easypaisa'?accounts.easypaisa:accounts.jazzcash):null;
+    $('manualTitle').textContent=payMethod+' par Rs '+(selPack?selPack.pkr.toLocaleString():'')+' bhejo';
+    $('acctNumber').textContent=a&&a.number?a.number:'Number abhi set nahi hai';
+    $('acctTitle').textContent=a&&a.title?a.title:'';
+    $('copyBtn').disabled=!(a&&a.number);
+    $('payBtn').disabled=!(a&&a.number&&shotData);
+    $('payBtn').textContent=shotData?'Screenshot Bhejo — Owner Approve Karega':'Pehle screenshot lagao';
+  }else{
+    $('payBtn').disabled=!payMethod;
+    $('payBtn').textContent=payMethod?(payMethod+' se Pay · Rs '+(selPack?selPack.pkr.toLocaleString():'')):'Payment option select karo';
+  }
+}
 document.querySelectorAll('.payopt').forEach(o=>{
-  o.onclick=()=>{
+  o.onclick=async()=>{
     document.querySelectorAll('.payopt').forEach(x=>x.classList.remove('sel'));
     o.classList.add('sel');payMethod=o.dataset.method;
-    $('payBtn').disabled=false;
-    $('payBtn').textContent=payMethod+' se Pay · Rs '+(selPack?selPack.pkr.toLocaleString():'');
+    if(isManual()&&!accounts)await loadAccounts();
+    refreshPay();
+    if(isManual())$('manualBox').scrollIntoView({behavior:'smooth',block:'center'});
   };
 });
+$('copyBtn').onclick=async()=>{
+  const n=$('acctNumber').textContent;
+  try{await navigator.clipboard.writeText(n);$('copyBtn').textContent='Copied ✓';setTimeout(()=>$('copyBtn').textContent='Copy',1600);}
+  catch(e){$('msg').textContent='Number: '+n}
+};
+$('shotBox').onclick=()=>$('shotFile').click();
+$('shotFile').onchange=()=>{
+  const f=$('shotFile').files[0];if(!f)return;
+  if(f.size>12*1024*1024){$('msg').textContent='Screenshot bohat bara hai';return}
+  const img=new Image();
+  img.onload=()=>{
+    // compress: max 1280px, jpeg — server limit ke andar
+    const scale=Math.min(1,1280/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');
+    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    shotData=c.toDataURL('image/jpeg',0.72);
+    $('shotImg').src=shotData;$('shotImg').style.display='block';
+    $('msg').textContent='';refreshPay();
+    URL.revokeObjectURL(img.src);
+  };
+  img.src=URL.createObjectURL(f);
+};
 $('buy').onclick=()=>{
   const username=cleanUser();
   if(!username){$('msg').textContent='Pehle TikTok ID search karo';window.scrollTo({top:0,behavior:'smooth'});return}
   if(!sel){$('msg').textContent='Pehle coin pack select karo';return}
   $('msg').textContent='';
   $('paySec').classList.add('open');
-  if(payMethod)$('payBtn').textContent=payMethod+' se Pay · Rs '+selPack.pkr.toLocaleString();
+  refreshPay();
   $('paySec').scrollIntoView({behavior:'smooth',block:'center'});
 };
 // Payment select -> ~5 second purchasing process aahista -> Successful
 $('payBtn').onclick=async()=>{
   const username=cleanUser();
   if(!username||!sel||!payMethod)return;
+  if(isManual()){
+    if(!shotData){$('msg').textContent='Pehle payment screenshot lagao';return}
+    $('payBtn').disabled=true;$('buy').disabled=true;$('msg').textContent='';
+    try{
+      const r=await fetch('/api/requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,packId:sel,method:payMethod,screenshot:shotData})});
+      const d=await r.json();
+      if(!r.ok)throw new Error(d.error||'Masla ho gaya');
+      localStorage.setItem('tk_username',username);
+      location.href='/success?pending=1&id='+d.request.id+'&username='+encodeURIComponent(username)+'&coins='+d.request.coins+'&pkr='+d.request.pkr+'&method='+encodeURIComponent(payMethod)+'&time='+encodeURIComponent(d.request.time);
+    }catch(e){
+      $('payBtn').disabled=false;$('buy').disabled=false;
+      $('msg').textContent=e.message||'Masla ho gaya — phir try karo';
+    }
+    return;
+  }
   $('payBtn').disabled=true;$('buy').disabled=true;
   $('overlay').classList.add('open');
   const steps=['Payment shuru ho raha hai',payMethod+' se connect ho raha hai','Pack confirm ho raha hai','Coins ID par bheje ja rahe hain','Almost done…'];
