@@ -33,7 +33,8 @@ button:disabled{opacity:.5}
 .pack .coin{line-height:0;margin-bottom:6px}.pack .coin svg{width:40px;height:40px}
 .pack .n{font-size:22px;font-weight:800}
 .pack .p{color:#777;font-size:14px;margin-top:2px}
-.tag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#fe2c55;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.pack.hastag{padding-top:40px}
+.tag{position:absolute;top:9px;left:50%;transform:translateX(-50%);background:#fe2c55;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
 /* true 2-step: step1 username+packs, step2 payment page */
 section[hidden]{display:none!important}
 .backbtn{background:#fff;color:#161823;border:1.5px solid #e3e3e8;border-radius:12px;padding:11px 18px;font-size:15px;margin-bottom:16px}
@@ -179,7 +180,7 @@ let allPacks=[];
 function renderPacks(){
   const g=$('packs');g.innerHTML='';
   allPacks.forEach(p=>{
-    const d=document.createElement('div');d.className='pack'+(sel===p.id?' sel':'');
+    const d=document.createElement('div');d.className='pack'+(p.tag?' hastag':'')+(sel===p.id?' sel':'');
     d.innerHTML=(p.tag?'<span class="tag">'+p.tag+'</span>':'')+'<div class="coin"><svg aria-hidden="true"><use href="#tk-coin"/></svg></div><div class="n">'+Number(p.coins).toLocaleString()+'</div><div class="p">Coins · Rs '+Number(p.pkr).toLocaleString()+'</div>';
     d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');$('msg1').textContent='';updateBar();refreshPay();goNext();};
     g.appendChild(d);
