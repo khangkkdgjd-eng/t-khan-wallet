@@ -5,68 +5,148 @@
 <style>
 *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 body{margin:0;background:linear-gradient(160deg,#e8fbff,#fff 45%,#ffe9f0);color:#161823;min-height:100vh}
-.wrap{max-width:560px;margin:0 auto;padding:22px 16px 40px}
+.wrap{max-width:560px;margin:0 auto;padding:22px 16px 120px}
 h1{font-size:28px;margin:6px 0 2px}.sub{color:#666;font-size:14px}
 .online{display:inline-block;background:#e7f9ee;color:#0a8a3c;font-weight:700;font-size:12px;padding:4px 10px;border-radius:99px}
 .step{font-size:12px;letter-spacing:2px;color:#fe2c55;font-weight:800;margin:26px 0 6px}
 h2{margin:0 0 12px;font-size:21px}
 .card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 24px rgba(0,0,0,.06)}
-label{font-size:13px;color:#555;font-weight:600}
-input{width:100%;padding:13px;border:1.5px solid #e3e3e8;border-radius:12px;font-size:16px;margin:6px 0 14px}
+.searchrow{display:flex;gap:10px}
+.searchrow input{flex:1;padding:13px;border:1.5px solid #e3e3e8;border-radius:12px;font-size:16px;min-width:0}
+.searchrow button{width:auto;margin:0;padding:13px 20px;border-radius:12px;font-size:16px}
+button{background:#fe2c55;color:#fff;border:0;cursor:pointer;font-weight:800}
+button:disabled{opacity:.5}
+.profile{display:none;margin-top:16px;text-align:center}
+.profile.open{display:block}
+.profile img{width:84px;height:84px;border-radius:50%;object-fit:cover;background:#f1f1f4}
+.profile .dn{font-size:19px;font-weight:800;margin-top:8px}
+.profile .un{color:#888;font-size:14px;margin-top:2px}
+.stats{display:flex;justify-content:center;gap:34px;margin-top:14px}
+.stats .v{font-size:18px;font-weight:800}
+.stats .l{color:#888;font-size:12.5px;margin-top:2px}
+.nodetail{color:#999;font-size:13.5px;margin-top:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pack{position:relative;background:#fff;border:2px solid #eee;border-radius:16px;padding:18px 12px;text-align:center;cursor:pointer}
 .pack.sel{border-color:#fe2c55;background:#fff5f7}
 .pack .coin{font-size:30px}.pack .n{font-size:22px;font-weight:800}
 .pack .p{color:#777;font-size:14px;margin-top:2px}
 .tag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#fe2c55;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
-button{width:100%;margin-top:20px;background:#fe2c55;color:#fff;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:800;cursor:pointer}
-button:disabled{opacity:.5}
-.msg{margin-top:14px;font-size:15px;text-align:center}
-.ok{background:#e7f9ee;color:#0a6b30;border-radius:14px;padding:14px}
+.msg{margin-top:14px;font-size:15px;text-align:center;color:#c00}
 a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weight:800;text-decoration:none;font-size:16px}
 .note{margin-top:26px;text-align:center;color:#999;font-size:12px;line-height:1.5}
+/* neeche selected pack working bar */
+.bottombar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -4px 24px rgba(0,0,0,.10);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.bottombar .in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.bottombar .info{flex:1;min-width:0}
+.bottombar .info .t{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bottombar .info .s{color:#888;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bottombar button{padding:15px 26px;border-radius:14px;font-size:16px}
 </style></head><body><div class="wrap">
 <span class="online">● ONLINE</span>
 <h1>TikTok Coins</h1><div class="sub">Coin packs · All prices in Pakistani Rupees (PKR)</div>
 
-<div class="step">— STEP 1 · YOUR DETAILS</div>
-<h2>Check your TikTok ID username</h2>
+<div class="step">— STEP 1 · SEARCH ID</div>
+<h2>Search TikTok ID username</h2>
 <div class="card">
-<label>Gmail</label><input id="gmail" type="email" placeholder="yourname@gmail.com" autocomplete="email">
-<label>TikTok username</label><input id="username" placeholder="@username" style="margin-bottom:2px">
+  <div class="searchrow">
+    <input id="username" placeholder="@username" autocomplete="off" autocapitalize="none">
+    <button id="searchBtn">Search</button>
+  </div>
+  <div class="profile" id="profile">
+    <img id="pAvatar" alt="">
+    <div class="dn" id="pName"></div>
+    <div class="un" id="pUser"></div>
+    <div class="stats" id="pStats">
+      <div><div class="v" id="pFollowing">–</div><div class="l">Following</div></div>
+      <div><div class="v" id="pFollowers">–</div><div class="l">Followers</div></div>
+      <div><div class="v" id="pLikes">–</div><div class="l">Likes</div></div>
+    </div>
+    <div class="nodetail" id="pNoDetail"></div>
+  </div>
 </div>
 
 <div class="step">— STEP 2 · POPULAR OPTIONS</div>
 <h2>Choose your coin pack</h2>
 <div class="grid" id="packs"></div>
 
-<button id="buy">Buy Coins</button>
 <div class="msg" id="msg"></div>
 <a class="wallet" href="/wallet">Open My Wallet →</a>
 <div class="note">Fun simulation only — coins sirf is website aur wallet app ke andar dikhte hain.<br>Real TikTok coins nahi, real paisa nahi lagta.</div>
 </div>
+
+<div class="bottombar"><div class="in">
+  <div class="info">
+    <div class="t" id="barPack">Pack select karo</div>
+    <div class="s" id="barUser">Pehle ID search karo</div>
+  </div>
+  <button id="buy">Buy Coins</button>
+</div></div>
+
 <script>
-let sel=null;
+const $=id=>document.getElementById(id);
+let sel=null, selPack=null, searchedUser='';
+function cleanUser(){return $('username').value.trim().replace(/^@/,'')}
+function updateBar(){
+  $('barPack').textContent=selPack?(selPack.coins.toLocaleString()+' Coins · Rs '+selPack.pkr.toLocaleString()):'Pack select karo';
+  const u=cleanUser();
+  $('barUser').textContent=u?('@'+u):'Pehle ID search karo';
+}
 fetch('/api/packs').then(r=>r.json()).then(({packs})=>{
-  const g=document.getElementById('packs');
+  const g=$('packs');
   packs.forEach(p=>{
     const d=document.createElement('div');d.className='pack';
     d.innerHTML=(p.tag?'<span class="tag">'+p.tag+'</span>':'')+'<div class="coin">🪙</div><div class="n">'+p.coins.toLocaleString()+'</div><div class="p">Coins · Rs '+p.pkr.toLocaleString()+'</div>';
-    d.onclick=()=>{sel=p.id;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel')};
+    d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');updateBar()};
     g.appendChild(d);
   });
 });
-document.getElementById('buy').onclick=async()=>{
-  const msg=document.getElementById('msg');msg.className='msg';msg.textContent='';
-  const gmail=document.getElementById('gmail').value.trim();
-  const username=document.getElementById('username').value.trim();
-  if(!gmail||!username){msg.textContent='Pehle Gmail aur TikTok username likho';return}
-  if(!sel){msg.textContent='Pehle coin pack select karo';return}
-  const r=await fetch('/api/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gmail,username,packId:sel})});
+async function search(){
+  const u=cleanUser();
+  if(!u){$('msg').textContent='Pehle TikTok username likho';return}
+  $('msg').textContent='';
+  $('searchBtn').disabled=true;$('searchBtn').textContent='...';
+  try{
+    const r=await fetch('/api/profile?username='+encodeURIComponent(u));
+    const d=await r.json();
+    searchedUser=u;
+    $('profile').classList.add('open');
+    $('pAvatar').src=d.avatar||'';
+    $('pAvatar').style.display=d.avatar?'':'none';
+    $('pName').textContent=d.displayName||('@'+u);
+    $('pUser').textContent='@'+u;
+    const hasCounts=d.followers!=null;
+    $('pStats').style.display=hasCounts?'flex':'none';
+    if(hasCounts){
+      $('pFollowing').textContent=d.following;
+      $('pFollowers').textContent=d.followers;
+      $('pLikes').textContent=d.likes;
+    }
+    $('pNoDetail').textContent=hasCounts?'':(d.found?'Is ID ki follower/like detail nahi mili':'Ye ID nahi mili — username check karo');
+  }catch(e){
+    $('profile').classList.add('open');
+    $('pName').textContent='@'+u;$('pUser').textContent='@'+u;
+    $('pStats').style.display='none';
+    $('pNoDetail').textContent='Detail nahi mili — phir try karo';
+  }
+  $('searchBtn').disabled=false;$('searchBtn').textContent='Search';
+  updateBar();
+}
+$('searchBtn').onclick=search;
+$('username').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+$('username').addEventListener('input',updateBar);
+$('buy').onclick=async()=>{
+  const username=cleanUser();
+  if(!username){$('msg').textContent='Pehle TikTok ID search karo';window.scrollTo({top:0,behavior:'smooth'});return}
+  if(!sel){$('msg').textContent='Pehle coin pack select karo';return}
+  $('buy').disabled=true;
+  const r=await fetch('/api/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,packId:sel})});
   const d=await r.json();
-  if(!r.ok){msg.textContent=d.error||'Masla ho gaya';return}
-  localStorage.setItem('tk_gmail',gmail);
-  msg.className='msg ok';
-  msg.innerHTML='✅ <b>'+d.purchase.coins.toLocaleString()+' Coins</b> add ho gaye!<br>'+d.purchase.gmail+' · @'+d.purchase.username+'<br><a href="/wallet" style="color:#0a6b30;font-weight:800">Wallet mein dekho →</a>';
+  $('buy').disabled=false;
+  if(!r.ok){$('msg').textContent=d.error||'Masla ho gaya';return}
+  localStorage.setItem('tk_username',username);
+  location.href='/success?username='+encodeURIComponent(username)+'&coins='+d.purchase.coins+'&pkr='+d.purchase.pkr+'&id='+d.purchase.id;
 };
+const saved=localStorage.getItem('tk_username');
+if(saved){$('username').value=saved}
+updateBar();
 </script></body></html>
