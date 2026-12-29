@@ -27,6 +27,16 @@ button.grey{background:#f1f1f4;color:#161823}
 .decide .approve{background:#0a8a3c}.decide .reject{background:#f1f1f4;color:#c00}
 a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight:800;text-decoration:none}
 .note{margin-top:22px;text-align:center;color:#999;font-size:12px;line-height:1.5}
+.packrow{border:1.5px solid #f1f1f4;border-radius:14px;padding:12px;margin-top:12px}
+.packrow.hidden-pack{opacity:.55;background:#fafafa}
+.packtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.packname{font-weight:800;font-size:15px}
+.switch{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;color:#0a8a3c;cursor:pointer;white-space:nowrap}
+.switch input{width:22px;height:22px;margin:0;accent-color:#0a8a3c;cursor:pointer}
+.packrow.hidden-pack .switch{color:#999}
+.packfields{display:flex;gap:10px}.packfields>div{flex:1}
+.packdel{background:#f1f1f4;color:#c00;padding:10px;font-size:14px;margin-top:10px}
+.addrow{display:flex;gap:10px}.addrow>div{flex:1}
 </style></head><body><div class="wrap">
 <h1>⚙ Owner Panel</h1>
 <div class="sub">Khan, yahan apna Easypaisa + JazzCash number khud do. Buyer payment karke screenshot bhejega, tum screenshot dekh kar <b>Successful</b> karoge tab coins wallet mein jayenge.</div>
@@ -52,13 +62,17 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
   </div>
 
   <div class="card">
-    <div class="h">🪙 Apna pack likho</div>
-    <div class="sub">Jo pack yahan likhoge wahi buyer ko packs mein nazar aayega. Buyer page par settings nahi hai — sirf yahan Owner Panel mein hai.</div>
-    <label>Coins</label><input id="packCoins" type="number" inputmode="numeric" placeholder="Coins likho">
-    <label>Price Rs</label><input id="packPrice" type="number" inputmode="numeric" placeholder="Price Rs likho">
-    <button id="addPackBtn">Ye Pack Buyer Page Par Lagao</button>
+    <div class="h">🪙 Pack Control — sara control yahan</div>
+    <div class="sub">Jo pack yahan <b>Show</b> select karoge, sirf wahi buyer link par nazar aayega. <b>Hide</b> wala pack buyer ko nazar nahi aayega. Coins/price badal sakte ho, naya pack jod sakte ho, pack hata sakte ho — aakhir mein <b>Save</b> dabana hai.</div>
+    <div id="packList"></div>
+    <div class="h" style="margin-top:22px">➕ Naya pack jodo</div>
+    <div class="addrow">
+      <div><label>Coins</label><input id="packCoins" type="number" inputmode="numeric" placeholder="Coins"></div>
+      <div><label>Price Rs</label><input id="packPrice" type="number" inputmode="numeric" placeholder="Rs"></div>
+    </div>
+    <button class="grey" id="addPackBtn">+ Pack List Mein Jodo</button>
+    <button id="savePacksBtn">✓ Packs Save Karo — Buyer Ko Yehi Nazar Aayenge</button>
     <div class="msg" id="packMsg"></div>
-    <div id="myPacks"></div>
   </div>
 
   <div class="card">
@@ -89,39 +103,55 @@ function showPanel(accounts){
     $('epNumber').value=accounts.easypaisa.number||'';$('epTitle').value=accounts.easypaisa.title||'';
     $('jcNumber').value=accounts.jazzcash.number||'';$('jcTitle').value=accounts.jazzcash.title||'';
   }
-  loadRequests();loadMyPacks();
+  loadRequests();loadPacks();
 }
-async function loadMyPacks(){
+let packRows=[];
+function renderPackRows(){
+  $('packList').innerHTML=packRows.length?packRows.map((p,i)=>
+    '<div class="packrow'+(p.visible?'':' hidden-pack')+'">'+
+    '<div class="packtop"><div class="packname">🪙 '+Number(p.coins||0).toLocaleString()+' Coins · Rs '+Number(p.pkr||0).toLocaleString()+'</div>'+
+    '<label class="switch"><input type="checkbox" data-vis="'+i+'"'+(p.visible?' checked':'')+'>'+(p.visible?'Show':'Hide')+'</label></div>'+
+    '<div class="packfields"><div><label>Coins</label><input type="number" inputmode="numeric" data-coins="'+i+'" value="'+esc(p.coins)+'"></div>'+
+    '<div><label>Price Rs</label><input type="number" inputmode="numeric" data-pkr="'+i+'" value="'+esc(p.pkr)+'"></div></div>'+
+    '<button class="packdel" data-delpack="'+i+'">Pack Hatao</button></div>').join('')
+    :'<div class="sub" style="margin-top:10px">Koi pack nahi hai — neeche naya pack jodo.</div>';
+  document.querySelectorAll('[data-vis]').forEach(c=>c.onchange=()=>{syncPackRows();packRows[Number(c.dataset.vis)].visible=c.checked;renderPackRows();});
+  document.querySelectorAll('[data-delpack]').forEach(b=>b.onclick=()=>{syncPackRows();packRows.splice(Number(b.dataset.delpack),1);renderPackRows();$('packMsg').textContent='Pack list se hata diya — Save dabao tab pakka hoga';});
+}
+function syncPackRows(){
+  document.querySelectorAll('[data-coins]').forEach(inp=>{packRows[Number(inp.dataset.coins)].coins=Math.floor(Number(inp.value))||0;});
+  document.querySelectorAll('[data-pkr]').forEach(inp=>{packRows[Number(inp.dataset.pkr)].pkr=Math.floor(Number(inp.value))||0;});
+}
+async function loadPacks(){
   try{
-    const d=await api('/api/settings');
-    const list=d.customPacks||[];
-    $('myPacks').innerHTML=list.length?list.map(p=>
-      '<div class="req"><div class="t">'+Number(p.coins).toLocaleString()+' Coins · Rs '+Number(p.pkr).toLocaleString()+
-      '</div><div class="decide"><button class="reject" data-del="'+p.id+'">Pack Hatao</button></div></div>').join('')
-      :'<div class="sub" style="margin-top:10px">Abhi apna koi pack nahi likha.</div>';
-    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-      b.disabled=true;
-      try{await api('/api/settings/packs?id='+encodeURIComponent(b.dataset.del),{method:'DELETE'});loadMyPacks();}
-      catch(e){alert(e.message);b.disabled=false;}
-    });
-  }catch(e){}
+    const d=await api('/api/owner/packs');
+    packRows=(d.packs||[]).map(p=>({id:p.id,coins:p.coins,pkr:p.pkr,visible:p.visible!==false,custom:!!p.custom}));
+    renderPackRows();
+  }catch(e){$('packMsg').textContent=e.message}
 }
-$('addPackBtn').onclick=async()=>{
+$('addPackBtn').onclick=()=>{
   const coins=Math.floor(Number($('packCoins').value));
   const pkr=Math.floor(Number($('packPrice').value));
   if(!coins||coins<1){$('packMsg').textContent='Pehle coins likho';return}
   if(!pkr||pkr<1){$('packMsg').textContent='Pehle price Rs likho';return}
-  $('addPackBtn').disabled=true;$('packMsg').textContent='';
+  syncPackRows();
+  packRows.push({id:'',coins,pkr,visible:true,custom:true});
+  $('packCoins').value='';$('packPrice').value='';
+  renderPackRows();
+  $('packMsg').textContent='Naya pack list mein jud gaya — Save dabao tab buyer ko nazar aayega';
+};
+$('savePacksBtn').onclick=async()=>{
+  syncPackRows();
+  if(!packRows.some(p=>p.visible)){$('packMsg').textContent='Kam se kam ek pack Show rakho';return}
+  if(packRows.some(p=>!p.coins||p.coins<1||!p.pkr||p.pkr<1)){$('packMsg').textContent='Har pack ke coins aur price sahi likho';return}
+  $('savePacksBtn').disabled=true;$('packMsg').textContent='';
   try{
-    const d=await api('/api/settings/packs',{method:'POST',body:JSON.stringify({coins,pkr})});
-    // is phone par bhi yaad rakho taaki server restart par pack wapas aa jaye
-    let local=[];try{local=JSON.parse(localStorage.getItem('tk_custom_packs')||'[]')}catch(e){}
-    local.push(d.pack);localStorage.setItem('tk_custom_packs',JSON.stringify(local));
-    $('packCoins').value='';$('packPrice').value='';
-    $('packMsg').innerHTML='<span class="ok">✓ Pack lag gaya — buyer ko packs mein nazar aayega</span>';
-    loadMyPacks();
+    const d=await api('/api/owner/packs/save',{method:'POST',body:JSON.stringify({packs:packRows})});
+    packRows=(d.packs||[]).map(p=>({id:p.id,coins:p.coins,pkr:p.pkr,visible:p.visible!==false,custom:!!p.custom}));
+    renderPackRows();
+    $('packMsg').innerHTML='<span class="ok">✓ Save ho gaya — buyer ko sirf Show wale '+d.visible+' pack nazar aayenge</span>';
   }catch(e){$('packMsg').textContent=e.message}
-  $('addPackBtn').disabled=false;
+  $('savePacksBtn').disabled=false;
 };
 async function init(){
   try{
