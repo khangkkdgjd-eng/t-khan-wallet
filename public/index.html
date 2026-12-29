@@ -179,19 +179,8 @@ function renderPacks(){
 async function loadPacks(){
   let serverPacks=[];
   try{const r=await fetch('/api/packs');serverPacks=(await r.json()).packs||[]}catch(e){}
+  // Sirf wahi packs jo Khan ne Owner Panel mein Show select kiye hain
   allPacks=serverPacks.slice();
-  // Khan ka apna likha pack (Owner Panel se) server restart par ud jaye to
-  // jis phone se likha tha wahan se khud wapas aa jaye — buyer ko kuch nazar nahi aata
-  let local=[];
-  try{local=JSON.parse(localStorage.getItem('tk_custom_packs')||'[]')}catch(e){}
-  for(const lp of local){
-    if(!allPacks.some(p=>p.custom&&p.coins===lp.coins&&p.pkr===lp.pkr)){
-      try{
-        const r=await fetch('/api/settings/packs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coins:lp.coins,pkr:lp.pkr})});
-        const d=await r.json(); if(d.pack)allPacks.push(d.pack); else allPacks.push(lp);
-      }catch(e){allPacks.push(lp)}
-    }
-  }
   renderPacks();
 }
 loadPacks();
