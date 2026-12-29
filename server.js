@@ -189,10 +189,13 @@ const server = http.createServer((req, res) => {
       const pack = allPacks(db).find(x => x.id === data.packId);
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
+      // Payment option sirf naam save hota hai (simulation, real payment nahi)
+      const METHODS = ['Mastercard', 'Visa', 'Easypaisa', 'JazzCash'];
+      const method = METHODS.includes(data.method) ? data.method : '';
       const now = Date.now();
       const purchase = {
         id: 'TK' + now.toString(36).toUpperCase(),
-        username, packId: pack.id, coins: pack.coins, pkr: pack.pkr,
+        username, packId: pack.id, coins: pack.coins, pkr: pack.pkr, method,
         time: new Date(now).toISOString(),
         expiresAt: new Date(now + EXPIRY_MS).toISOString(),
       };
@@ -219,7 +222,7 @@ const server = http.createServer((req, res) => {
       coins, pkr,
       usd: Math.round((pkr / 280) * 100) / 100,
       nextExpiry, serverTime: new Date().toISOString(),
-      transactions: mine.slice().reverse().map(x => ({ id: x.id, username: x.username, packId: x.packId, coins: x.coins, pkr: x.pkr, time: x.time, expiresAt: new Date(purchaseExpiry(x)).toISOString() })),
+      transactions: mine.slice().reverse().map(x => ({ id: x.id, username: x.username, packId: x.packId, coins: x.coins, pkr: x.pkr, method: x.method || '', time: x.time, expiresAt: new Date(purchaseExpiry(x)).toISOString() })),
     });
   }
 
