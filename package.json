@@ -1,0 +1,1 @@
+{"description":"T Khan TikTok Coins fun simulation website + wallet","engines":{"node":">=18"},"name":"t-khan-wallet","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
