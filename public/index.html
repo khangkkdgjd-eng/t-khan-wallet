@@ -16,15 +16,50 @@ h2{margin:0 0 12px;font-size:21px}
 .searchrow button{width:auto;margin:0;padding:13px 20px;border-radius:12px;font-size:16px}
 button{background:#fe2c55;color:#fff;border:0;cursor:pointer;font-weight:800}
 button:disabled{opacity:.5}
-.profile{display:none;margin-top:16px;text-align:center}
+/* profile card screenshot jaisa: DP top right chhoti round, name/@username left,
+   neeche Following Followers Likes, Follow pink + Message grey buttons */
+.profile{display:none;margin-top:16px;text-align:left}
 .profile.open{display:block}
-.profile img{width:84px;height:84px;border-radius:50%;object-fit:cover;background:#f1f1f4}
-.profile .dn{font-size:19px;font-weight:800;margin-top:8px}
-.profile .un{color:#888;font-size:14px;margin-top:2px}
-.stats{display:flex;justify-content:center;gap:34px;margin-top:14px}
-.stats .v{font-size:18px;font-weight:800}
-.stats .l{color:#888;font-size:12.5px;margin-top:2px}
+.proftop{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.proftop .who{min-width:0;padding-top:4px}
+.profile .dn{font-size:27px;font-weight:800;line-height:1.15;word-break:break-word}
+.profile .un{color:#8a8b93;font-size:16px;margin-top:5px}
+.dpwrap{flex:none;width:96px;height:96px;border-radius:50%;background:#f1f1f4;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#b9bac2;font-size:38px;font-weight:800}
+.dpwrap img{width:100%;height:100%;object-fit:cover;display:block}
+.stats{display:flex;gap:38px;margin-top:16px}
+.stats .v{font-size:21px;font-weight:800;line-height:1.1}
+.stats .l{color:#8a8b93;font-size:14.5px;margin-top:3px}
+.profbtns{display:flex;gap:10px;margin-top:18px;align-items:stretch}
+.profbtns .follow{flex:1.15;background:#fe2c55;color:#fff;border-radius:10px;padding:15px 0;font-size:17px}
+.profbtns .follow.on{background:#f1f1f4;color:#161823}
+.profbtns .message{flex:1;background:#f1f1f4;color:#161823;border-radius:10px;padding:15px 0;font-size:17px}
+.profbtns .addp{flex:none;width:56px;background:#f1f1f4;color:#161823;border-radius:50%;font-size:19px;padding:0}
 .nodetail{color:#999;font-size:13.5px;margin-top:12px}
+/* payment options */
+.paysec{display:none}
+.paysec.open{display:block}
+.paygrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.payopt{position:relative;background:#fff;border:2px solid #eee;border-radius:16px;padding:20px 10px 16px;text-align:center;cursor:pointer;min-height:104px}
+.payopt.sel{border-color:#fe2c55;background:#fff5f7}
+.payopt .plogo{height:42px;display:flex;align-items:center;justify-content:center}
+.payopt .pname{font-weight:800;font-size:16px;margin-top:8px}
+.payopt .psub{color:#999;font-size:12px;margin-top:2px}
+.mc{display:flex}.mc i{width:36px;height:36px;border-radius:50%;display:block}.mc i:first-child{background:#eb001b}.mc i:last-child{background:#f79e1b;margin-left:-15px;opacity:.92}
+.visa{color:#1a1f71;font-size:30px;font-weight:900;font-style:italic;letter-spacing:1px}
+.ep{color:#4cb050;font-size:23px;font-weight:900}.ep b{color:#2e7d32}
+.jc{color:#d71920;font-size:23px;font-weight:900}.jc b{color:#8e0e13}
+.paybtn{width:100%;margin-top:16px;padding:16px;border-radius:14px;font-size:17px}
+/* purchasing process overlay */
+.overlay{display:none;position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:50;align-items:center;justify-content:center;padding:24px}
+.overlay.open{display:flex}
+.proc{max-width:420px;width:100%;text-align:center}
+.spinner{width:74px;height:74px;margin:0 auto 20px;border-radius:50%;border:7px solid #ffe3ea;border-top-color:#fe2c55;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc h3{font-size:22px;margin:0 0 6px}.proc .ps{color:#888;font-size:15px;min-height:22px}
+.bar{height:10px;background:#f1f1f4;border-radius:99px;overflow:hidden;margin:22px 0 10px}
+.bar i{display:block;height:100%;width:0;background:#fe2c55;border-radius:99px;transition:width .25s linear}
+.proc .pct{color:#fe2c55;font-weight:800;font-size:15px}
+.proc .sim{color:#aaa;font-size:12px;margin-top:18px;line-height:1.5}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pack{position:relative;background:#fff;border:2px solid #eee;border-radius:16px;padding:18px 12px;text-align:center;cursor:pointer}
 .pack.sel{border-color:#fe2c55;background:#fff5f7}
@@ -90,13 +125,22 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
     <button id="searchBtn">Search</button>
   </div>
   <div class="profile" id="profile">
-    <img id="pAvatar" alt="">
-    <div class="dn" id="pName"></div>
-    <div class="un" id="pUser"></div>
+    <div class="proftop">
+      <div class="who">
+        <div class="dn" id="pName"></div>
+        <div class="un" id="pUser"></div>
+      </div>
+      <div class="dpwrap" id="pDp"><span id="pInitial">?</span><img id="pAvatar" alt="" style="display:none"></div>
+    </div>
     <div class="stats" id="pStats">
       <div><div class="v" id="pFollowing">–</div><div class="l">Following</div></div>
       <div><div class="v" id="pFollowers">–</div><div class="l">Followers</div></div>
       <div><div class="v" id="pLikes">–</div><div class="l">Likes</div></div>
+    </div>
+    <div class="profbtns">
+      <button class="follow" id="followBtn" type="button">Follow</button>
+      <button class="message" id="messageBtn" type="button">Message</button>
+      <button class="addp" id="addBtn" type="button" aria-label="Add">👤+</button>
     </div>
     <div class="nodetail" id="pNoDetail"></div>
   </div>
@@ -106,17 +150,39 @@ a.wallet{display:block;text-align:center;margin-top:16px;color:#fe2c55;font-weig
 <h2>Choose your coin pack</h2>
 <div class="grid" id="packs"></div>
 
+<div class="paysec" id="paySec">
+  <div class="step">— STEP 3 · PAYMENT</div>
+  <h2>Payment option select karo</h2>
+  <div class="paygrid" id="payGrid">
+    <div class="payopt" data-method="Mastercard"><div class="plogo"><span class="mc"><i></i><i></i></span></div><div class="pname">Mastercard</div><div class="psub">Card</div></div>
+    <div class="payopt" data-method="Visa"><div class="plogo"><span class="visa">VISA</span></div><div class="pname">Visa</div><div class="psub">Card</div></div>
+    <div class="payopt" data-method="Easypaisa"><div class="plogo"><span class="ep">easy<b>paisa</b></span></div><div class="pname">Easypaisa</div><div class="psub">Mobile account</div></div>
+    <div class="payopt" data-method="JazzCash"><div class="plogo"><span class="jc">Jazz<b>Cash</b></span></div><div class="pname">JazzCash</div><div class="psub">Mobile account</div></div>
+  </div>
+  <button class="paybtn" id="payBtn" disabled>Payment option select karo</button>
+  <div class="setnote">Fun simulation hai — card number nahi manga jayega, real paisa nahi katega.</div>
+</div>
+
 <div class="msg" id="msg"></div>
 <a class="wallet" href="/wallet">Open My Wallet →</a>
 <div class="note">Pack select karne ke baad coins wallet mein 5 minute nazar aayenge, phir khud reset ho jayenge.<br>Fun simulation only — coins sirf is website aur wallet app ke andar dikhte hain.<br>Real TikTok coins nahi, real paisa nahi lagta.</div>
 </div>
+
+<div class="overlay" id="overlay"><div class="proc">
+  <div class="spinner"></div>
+  <h3>Purchasing process…</h3>
+  <div class="ps" id="procStep">Payment shuru ho raha hai</div>
+  <div class="bar"><i id="procBar"></i></div>
+  <div class="pct" id="procPct">0%</div>
+  <div class="sim">Fun simulation — real paisa nahi kat raha.<br>Coins sirf wallet app ke andar 5 minute dikhenge.</div>
+</div></div>
 
 <div class="bottombar"><div class="in">
   <div class="info">
     <div class="t" id="barPack">Pack select karo</div>
     <div class="s" id="barUser">Pehle ID search karo</div>
   </div>
-  <button id="buy">Buy Coins</button>
+  <button id="buy">Next →</button>
 </div></div>
 
 <script>
@@ -128,6 +194,16 @@ function updateBar(){
   const u=cleanUser();
   $('barUser').textContent=u?('@'+u):'Pehle ID search karo';
 }
+function setDp(src,u){
+  const img=$('pAvatar'),ini=$('pInitial');
+  ini.textContent=(u||'?').charAt(0).toUpperCase();
+  if(src){img.src=src;img.style.display='block';ini.style.display='none';
+    img.onerror=()=>{img.style.display='none';ini.style.display=''};}
+  else{img.removeAttribute('src');img.style.display='none';ini.style.display='';}
+}
+$('followBtn').onclick=()=>{const b=$('followBtn');const on=b.classList.toggle('on');b.textContent=on?'Following':'Follow';};
+$('messageBtn').onclick=()=>{$('msg').textContent='Fun simulation hai — message nahi jata';};
+$('addBtn').onclick=()=>{$('msg').textContent='Fun simulation hai';};
 let allPacks=[];
 function localCustom(){try{return JSON.parse(localStorage.getItem('tk_custom_packs')||'[]')}catch(e){return[]}}
 function saveLocalCustom(){localStorage.setItem('tk_custom_packs',JSON.stringify(allPacks.filter(p=>p.custom)))}
@@ -192,22 +268,19 @@ async function search(){
     const d=await r.json();
     searchedUser=u;
     $('profile').classList.add('open');
-    $('pAvatar').src=d.avatar||'';
-    $('pAvatar').style.display=d.avatar?'':'none';
-    $('pName').textContent=d.displayName||('@'+u);
+    setDp(d.avatar,u);
+    $('pName').textContent=d.displayName||u;
     $('pUser').textContent='@'+u;
     const hasCounts=d.followers!=null;
-    $('pStats').style.display=hasCounts?'flex':'none';
-    if(hasCounts){
-      $('pFollowing').textContent=d.following;
-      $('pFollowers').textContent=d.followers;
-      $('pLikes').textContent=d.likes;
-    }
+    $('pFollowing').textContent=hasCounts?d.following:'–';
+    $('pFollowers').textContent=hasCounts?d.followers:'–';
+    $('pLikes').textContent=hasCounts?d.likes:'–';
     $('pNoDetail').textContent=hasCounts?'':(d.found?'Is ID ki follower/like detail nahi mili':'Ye ID nahi mili — username check karo');
   }catch(e){
     $('profile').classList.add('open');
-    $('pName').textContent='@'+u;$('pUser').textContent='@'+u;
-    $('pStats').style.display='none';
+    setDp('',u);
+    $('pName').textContent=u;$('pUser').textContent='@'+u;
+    $('pFollowing').textContent='–';$('pFollowers').textContent='–';$('pLikes').textContent='–';
     $('pNoDetail').textContent='Detail nahi mili — phir try karo';
   }
   $('searchBtn').disabled=false;$('searchBtn').textContent='Search';
@@ -216,17 +289,53 @@ async function search(){
 $('searchBtn').onclick=search;
 $('username').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
 $('username').addEventListener('input',updateBar);
-$('buy').onclick=async()=>{
+// Next -> payment options (Mastercard / Visa / Easypaisa / JazzCash)
+let payMethod='';
+document.querySelectorAll('.payopt').forEach(o=>{
+  o.onclick=()=>{
+    document.querySelectorAll('.payopt').forEach(x=>x.classList.remove('sel'));
+    o.classList.add('sel');payMethod=o.dataset.method;
+    $('payBtn').disabled=false;
+    $('payBtn').textContent=payMethod+' se Pay · Rs '+(selPack?selPack.pkr.toLocaleString():'');
+  };
+});
+$('buy').onclick=()=>{
   const username=cleanUser();
   if(!username){$('msg').textContent='Pehle TikTok ID search karo';window.scrollTo({top:0,behavior:'smooth'});return}
   if(!sel){$('msg').textContent='Pehle coin pack select karo';return}
-  $('buy').disabled=true;
-  const r=await fetch('/api/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,packId:sel})});
-  const d=await r.json();
-  $('buy').disabled=false;
-  if(!r.ok){$('msg').textContent=d.error||'Masla ho gaya';return}
-  localStorage.setItem('tk_username',username);
-  location.href='/success?username='+encodeURIComponent(username)+'&coins='+d.purchase.coins+'&pkr='+d.purchase.pkr+'&id='+d.purchase.id;
+  $('msg').textContent='';
+  $('paySec').classList.add('open');
+  if(payMethod)$('payBtn').textContent=payMethod+' se Pay · Rs '+selPack.pkr.toLocaleString();
+  $('paySec').scrollIntoView({behavior:'smooth',block:'center'});
+};
+// Payment select -> ~5 second purchasing process aahista -> Successful
+$('payBtn').onclick=async()=>{
+  const username=cleanUser();
+  if(!username||!sel||!payMethod)return;
+  $('payBtn').disabled=true;$('buy').disabled=true;
+  $('overlay').classList.add('open');
+  const steps=['Payment shuru ho raha hai',payMethod+' se connect ho raha hai','Pack confirm ho raha hai','Coins ID par bheje ja rahe hain','Almost done…'];
+  const t0=Date.now(),TOTAL=5000;
+  await new Promise(done=>{
+    const iv=setInterval(()=>{
+      const el=Date.now()-t0,pct=Math.min(100,Math.round(el/TOTAL*100));
+      $('procBar').style.width=pct+'%';
+      $('procPct').textContent=pct+'%';
+      $('procStep').textContent=steps[Math.min(steps.length-1,Math.floor(el/1100))];
+      if(el>=TOTAL){clearInterval(iv);done();}
+    },120);
+  });
+  try{
+    const r=await fetch('/api/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,packId:sel,method:payMethod})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Masla ho gaya');
+    localStorage.setItem('tk_username',username);
+    location.href='/success?username='+encodeURIComponent(username)+'&coins='+d.purchase.coins+'&pkr='+d.purchase.pkr+'&id='+d.purchase.id+'&method='+encodeURIComponent(d.purchase.method||payMethod)+'&time='+encodeURIComponent(d.purchase.time);
+  }catch(e){
+    $('overlay').classList.remove('open');
+    $('payBtn').disabled=false;$('buy').disabled=false;
+    $('msg').textContent=e.message||'Masla ho gaya — phir try karo';
+  }
 };
 const saved=localStorage.getItem('tk_username');
 if(saved){$('username').value=saved}
