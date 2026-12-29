@@ -34,9 +34,11 @@ button:disabled{opacity:.5}
 .pack .n{font-size:22px;font-weight:800}
 .pack .p{color:#777;font-size:14px;margin-top:2px}
 .tag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#fe2c55;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
-/* payment step: video + Easypaisa/JazzCash account + screenshot */
-.paysec{display:none}
-.paysec.open{display:block}
+/* true 2-step: step1 username+packs, step2 payment page */
+section[hidden]{display:none!important}
+.backbtn{background:#fff;color:#161823;border:1.5px solid #e3e3e8;border-radius:12px;padding:11px 18px;font-size:15px;margin-bottom:16px}
+.summary{background:#fff;border-radius:14px;padding:13px 16px;font-weight:800;font-size:16px;box-shadow:0 4px 24px rgba(0,0,0,.06);margin-bottom:16px;word-break:break-word}
+.summary span{color:#888;font-weight:600;font-size:14px}
 .videobox{max-width:330px;margin:0 auto;border-radius:18px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.12)}
 .videobox video{display:block;width:100%;height:auto;background:#000}
 .videocap{text-align:center;color:#666;font-size:13.5px;margin:10px 0 4px}
@@ -83,6 +85,7 @@ button:disabled{opacity:.5}
 <use href="#tkNote" fill="#fff"/>
 </symbol></defs></svg>
 <div class="wrap">
+<section id="step1">
 <h1>TikTok Coins</h1>
 
 <h2 style="margin-top:0">Apni ID ka username</h2>
@@ -110,9 +113,13 @@ button:disabled{opacity:.5}
 
 <h2>Coin pack select karo</h2>
 <div class="grid" id="packs"></div>
+<div class="msg" id="msg1"></div>
+</section>
 
-<div class="paysec" id="paySec">
-  <h2>Payment karo</h2>
+<section id="step2" hidden>
+  <button type="button" class="backbtn" id="backBtn">← Back</button>
+  <h1 style="margin-bottom:14px">Payment karo</h1>
+  <div class="summary" id="step2Summary"></div>
   <div class="videobox">
     <video id="helpVideo" controls playsinline preload="metadata" poster="/help-video-poster.jpg" src="/help-video.mp4"></video>
   </div>
@@ -136,13 +143,12 @@ button:disabled{opacity:.5}
     <input type="file" id="shotFile" accept="image/*" style="display:none">
   </div>
   <button class="paybtn" id="payBtn" disabled>Easypaisa ya JazzCash select karo</button>
+  <div class="msg" id="msg2"></div>
+  <div class="note">Coins wallet mein 5 minute nazar aayenge, phir khud reset ho jayenge.</div>
+</section>
 </div>
 
-<div class="msg" id="msg"></div>
-<div class="note">Coins wallet mein 5 minute nazar aayenge, phir khud reset ho jayenge.</div>
-</div>
-
-<div class="bottombar"><div class="in">
+<div class="bottombar" id="bottomBar"><div class="in">
   <div class="info">
     <div class="t" id="barPack">Pack select karo</div>
     <div class="s" id="barUser">Pehle ID search karo</div>
@@ -152,7 +158,7 @@ button:disabled{opacity:.5}
 
 <script>
 const $=id=>document.getElementById(id);
-let sel=null, selPack=null;
+let sel=null, selPack=null, searchedUser='';
 function cleanUser(){return $('username').value.trim().replace(/^@/,'')}
 function updateBar(){
   $('barPack').textContent=selPack?(selPack.coins.toLocaleString()+' Coins · Rs '+selPack.pkr.toLocaleString()):'Pack select karo';
@@ -172,7 +178,7 @@ function renderPacks(){
   allPacks.forEach(p=>{
     const d=document.createElement('div');d.className='pack'+(sel===p.id?' sel':'');
     d.innerHTML=(p.tag?'<span class="tag">'+p.tag+'</span>':'')+'<div class="coin"><svg aria-hidden="true"><use href="#tk-coin"/></svg></div><div class="n">'+Number(p.coins).toLocaleString()+'</div><div class="p">Coins · Rs '+Number(p.pkr).toLocaleString()+'</div>';
-    d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');updateBar();refreshPay();};
+    d.onclick=()=>{sel=p.id;selPack=p;document.querySelectorAll('.pack').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');$('msg1').textContent='';updateBar();refreshPay();};
     g.appendChild(d);
   });
 }
@@ -186,8 +192,8 @@ async function loadPacks(){
 loadPacks();
 async function search(){
   const u=cleanUser();
-  if(!u){$('msg').textContent='Pehle TikTok username likho';return}
-  $('msg').textContent='';
+  if(!u){$('msg1').textContent='Pehle apni TikTok ID ka username likho';return}
+  $('msg1').textContent='';
   $('searchBtn').disabled=true;$('searchBtn').textContent='...';
   try{
     const r=await fetch('/api/profile?username='+encodeURIComponent(u));
@@ -208,6 +214,7 @@ async function search(){
     $('pFollowing').textContent='–';$('pFollowers').textContent='–';$('pLikes').textContent='–';
     $('pNoDetail').textContent='Detail nahi mili — phir try karo';
   }
+  searchedUser=u.toLowerCase();
   $('searchBtn').disabled=false;$('searchBtn').textContent='Search';
   updateBar();
 }
@@ -243,12 +250,12 @@ document.querySelectorAll('.payopt').forEach(o=>{
 $('copyBtn').onclick=async()=>{
   const n=$('acctNumber').textContent;
   try{await navigator.clipboard.writeText(n);$('copyBtn').textContent='Copied ✓';setTimeout(()=>$('copyBtn').textContent='Copy',1600);}
-  catch(e){$('msg').textContent='Number: '+n}
+  catch(e){$('msg2').textContent='Number: '+n}
 };
 $('shotBox').onclick=()=>$('shotFile').click();
 $('shotFile').onchange=()=>{
   const f=$('shotFile').files[0];if(!f)return;
-  if(f.size>12*1024*1024){$('msg').textContent='Screenshot bohat bara hai';return}
+  if(f.size>12*1024*1024){$('msg2').textContent='Screenshot bohat bara hai';return}
   const img=new Image();
   img.onload=()=>{
     const scale=Math.min(1,1280/Math.max(img.width,img.height));
@@ -257,25 +264,47 @@ $('shotFile').onchange=()=>{
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     shotData=c.toDataURL('image/jpeg',0.72);
     $('shotImg').src=shotData;$('shotImg').style.display='block';
-    $('msg').textContent='';refreshPay();
+    $('msg2').textContent='';refreshPay();
     URL.revokeObjectURL(img.src);
   };
   img.src=URL.createObjectURL(f);
 };
+// True 2-step: Next par step1 (username+packs) chhup jata hai,
+// sirf step2 (video + Easypaisa/JazzCash + screenshot) nazar aata hai.
+function showStep(n){
+  $('step1').hidden=n!==1;
+  $('step2').hidden=n!==2;
+  $('bottomBar').style.display=n===1?'':'none';
+  if(n===1){const v=$('helpVideo');if(v&&!v.paused)v.pause();}
+  window.scrollTo({top:0,behavior:'instant'});
+}
 $('buy').onclick=()=>{
   const username=cleanUser();
-  if(!username){$('msg').textContent='Pehle TikTok ID search karo';window.scrollTo({top:0,behavior:'smooth'});return}
-  if(!sel){$('msg').textContent='Pehle coin pack select karo';return}
-  $('msg').textContent='';
-  $('paySec').classList.add('open');
+  if(!username){$('msg1').textContent='Pehle apni TikTok ID ka username likho';$('username').focus();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(searchedUser!==username.toLowerCase()){$('msg1').textContent='Pehle Search dabao — apni ID check karo, phir Next karo';window.scrollTo({top:0,behavior:'smooth'});return}
+  if(!sel||!selPack){$('msg1').textContent='Pehle coin pack select karo, phir Next karo';return}
+  $('msg1').textContent='';$('msg2').textContent='';
+  $('step2Summary').innerHTML='';
+  const sum=document.createElement('span');
+  sum.textContent='@'+username+' · ';
+  $('step2Summary').appendChild(sum);
+  $('step2Summary').appendChild(document.createTextNode(selPack.coins.toLocaleString()+' Coins · Rs '+selPack.pkr.toLocaleString()));
   refreshPay();
-  $('paySec').scrollIntoView({behavior:'smooth',block:'start'});
+  showStep(2);
+  try{history.pushState({tkStep:2},'')}catch(e){}
 };
+$('backBtn').onclick=()=>{
+  showStep(1);
+  if(history.state&&history.state.tkStep===2){try{history.back()}catch(e){}}
+};
+window.addEventListener('popstate',()=>{
+  if(!$('step2').hidden)showStep(1);
+});
 $('payBtn').onclick=async()=>{
   const username=cleanUser();
   if(!username||!sel||!payMethod)return;
-  if(!shotData){$('msg').textContent='Pehle payment screenshot lagao';return}
-  $('payBtn').disabled=true;$('buy').disabled=true;$('msg').textContent='';
+  if(!shotData){$('msg2').textContent='Pehle payment screenshot lagao';return}
+  $('payBtn').disabled=true;$('buy').disabled=true;$('msg2').textContent='';
   try{
     const r=await fetch('/api/requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,packId:sel,method:payMethod,screenshot:shotData})});
     const d=await r.json();
@@ -284,7 +313,7 @@ $('payBtn').onclick=async()=>{
     location.href='/success?pending=1&id='+d.request.id+'&username='+encodeURIComponent(username)+'&coins='+d.request.coins+'&pkr='+d.request.pkr+'&method='+encodeURIComponent(payMethod)+'&time='+encodeURIComponent(d.request.time);
   }catch(e){
     $('payBtn').disabled=false;$('buy').disabled=false;
-    $('msg').textContent=e.message||'Masla ho gaya — phir try karo';
+    $('msg2').textContent=e.message||'Masla ho gaya — phir try karo';
   }
 };
 const saved=localStorage.getItem('tk_username');
