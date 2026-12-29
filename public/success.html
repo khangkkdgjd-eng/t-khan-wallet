@@ -15,6 +15,8 @@ h1{font-size:27px;margin:12px 0 6px}
 .card .p{color:#777;font-size:15px;margin-top:2px}
 .card .u{font-size:17px;font-weight:700;margin-top:14px}
 .card .id{color:#aaa;font-size:12.5px;margin-top:6px}
+.card .dt{font-size:16px;font-weight:700;margin-top:14px}
+.card .pay{color:#666;font-size:14.5px;margin-top:5px}
 a.btn{display:block;margin-top:24px;background:#fe2c55;color:#fff;border-radius:14px;padding:16px;font-size:17px;font-weight:800;text-decoration:none}
 a.home{display:block;margin-top:16px;color:#fe2c55;font-weight:800;text-decoration:none;font-size:16px}
 .note{margin-top:26px;color:#999;font-size:12px;line-height:1.5}
@@ -39,6 +41,8 @@ a.home{display:block;margin-top:16px;color:#fe2c55;font-weight:800;text-decorati
   <div class="n" id="coins">0 Coins</div>
   <div class="p" id="pack">Coin pack</div>
   <div class="u" id="user">@username</div>
+  <div class="dt" id="datetime"></div>
+  <div class="pay" id="paymethod"></div>
   <div class="id" id="oid"></div>
 </div>
 <a class="btn" id="walletBtn" href="/wallet">Open Wallet →</a>
@@ -54,6 +58,13 @@ document.getElementById('coins').textContent=coins.toLocaleString()+' Coins';
 document.getElementById('pack').textContent='Selected pack · Rs '+pkr.toLocaleString();
 document.getElementById('user').textContent='@'+username;
 document.getElementById('line').textContent='Ye '+coins.toLocaleString()+' points @'+username+' is ID par successful ho gaye hain.';
+// real date + real time (purchase ka time, na mile to abhi ka)
+const when=q.get('time')?new Date(q.get('time')):new Date();
+const pad=n=>String(n).padStart(2,'0');
+let h=when.getHours();const ampm=h>=12?'PM':'AM';h=h%12||12;
+document.getElementById('datetime').textContent=
+  pad(when.getDate())+'-'+pad(when.getMonth()+1)+'-'+when.getFullYear()+' · '+h+':'+pad(when.getMinutes())+':'+pad(when.getSeconds())+' '+ampm;
+if(q.get('method'))document.getElementById('paymethod').textContent='Payment: '+q.get('method');
 if(q.get('id'))document.getElementById('oid').textContent='Order '+q.get('id');
 document.getElementById('walletBtn').href='/wallet?username='+encodeURIComponent(username);
 if(username)localStorage.setItem('tk_username',username);
