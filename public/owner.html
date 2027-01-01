@@ -9,6 +9,7 @@ body{margin:0;background:linear-gradient(160deg,#e8fbff,#fff 45%,#ffe9f0);color:
 h1{font-size:26px;margin:6px 0 2px}.sub{color:#666;font-size:14px;line-height:1.5}
 .card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 24px rgba(0,0,0,.06);margin-top:16px}
 .h{font-weight:800;font-size:17px;margin-bottom:10px}
+.uplogo{width:92px;height:32px;vertical-align:-9px;margin-right:4px}
 label{font-size:13px;color:#777;font-weight:700;display:block;margin-top:12px}
 input{width:100%;padding:13px;border:1.5px solid #e3e3e8;border-radius:12px;font-size:16px;margin-top:5px}
 button{background:#fe2c55;color:#fff;border:0;cursor:pointer;font-weight:800;border-radius:13px;padding:14px;font-size:16px;width:100%;margin-top:14px}
@@ -46,7 +47,7 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
 .addrow{display:flex;gap:10px}.addrow>div{flex:1}
 </style></head><body><div class="wrap">
 <h1>⚙ Owner Panel</h1>
-<div class="sub">Khan, yahan apna Easypaisa + JazzCash number khud do. Buyer payment karke screenshot bhejega, tum screenshot dekh kar <b>Successful</b> karoge tab coins wallet mein jayenge.</div>
+<div class="sub">Khan, yahan apna Easypaisa + JazzCash + UPaisa number khud do. Buyer payment karke screenshot bhejega, tum screenshot dekh kar <b>Successful</b> karoge tab coins wallet mein jayenge.</div>
 
 <div class="card" id="pinCard">
   <div class="h" id="pinTitle">Owner PIN</div>
@@ -64,6 +65,9 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
     <div class="h" style="margin-top:22px">❤️ JazzCash number</div>
     <label>Number</label><input id="jcNumber" inputmode="tel" placeholder="03xx xxxxxxx">
     <label>Account title (naam)</label><input id="jcTitle" placeholder="Account ka naam">
+    <div class="h" style="margin-top:22px"><svg class="uplogo" viewBox="0 0 132 44" role="img" aria-label="UPaisa logo"><path d="M8 4v18c0 10 7 17 17 17V27c-4 0-7-2-7-6V4z" fill="#0072bc"/><path d="M42 4v17c0 4-3 6-7 6v12c10 0 17-7 17-17V4z" fill="#f26522"/><path d="M4 34c14 7 34 7 50-2-14 3-34 2-50-2z" fill="#0072bc" opacity=".85"/><text x="58" y="29" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="900"><tspan fill="#0072bc">u</tspan><tspan fill="#f26522">paisa</tspan></text></svg> number</div>
+    <label>Number</label><input id="upNumber" inputmode="tel" placeholder="03xx xxxxxxx">
+    <label>Account title (naam)</label><input id="upTitle" placeholder="Account ka naam">
     <button id="saveBtn">Number Save Karo</button>
     <div class="msg" id="saveMsg"></div>
   </div>
@@ -111,6 +115,7 @@ function showPanel(accounts){
   if(accounts){
     $('epNumber').value=accounts.easypaisa.number||'';$('epTitle').value=accounts.easypaisa.title||'';
     $('jcNumber').value=accounts.jazzcash.number||'';$('jcTitle').value=accounts.jazzcash.title||'';
+    $('upNumber').value=(accounts.upaisa&&accounts.upaisa.number)||'';$('upTitle').value=(accounts.upaisa&&accounts.upaisa.title)||'';
   }
   loadRequests();loadPacks();
 }
@@ -201,7 +206,7 @@ async function init(){
     const d=await api('/api/owner/status');pinSet=d.pinSet;
     if(pinSet){$('pinTitle').textContent='Owner Login';$('pinSub').textContent='Apna PIN likho.';$('pinBtn').textContent='Login';}
     else{$('pinTitle').textContent='Pehli dafa apna PIN set karo';$('pinSub').textContent='4 se 8 number ka PIN khud rakho, yaad rakhna. Yehi PIN har dafa lagega.';$('pinBtn').textContent='PIN Set Karo';}
-    if(token){const r=await api('/api/owner/requests');showPanel(null);}
+    if(token){await api('/api/owner/requests');let acc=null;try{acc=(await api('/api/payment-accounts')).accounts}catch(e){}showPanel(acc);}
   }catch(e){token='';sessionStorage.removeItem('tk_owner_token');}
 }
 $('pinBtn').onclick=async()=>{
@@ -221,7 +226,8 @@ $('saveBtn').onclick=async()=>{
   try{
     const d=await api('/api/owner/settings',{method:'POST',body:JSON.stringify({
       easypaisa:{number:$('epNumber').value,title:$('epTitle').value},
-      jazzcash:{number:$('jcNumber').value,title:$('jcTitle').value}})});
+      jazzcash:{number:$('jcNumber').value,title:$('jcTitle').value},
+      upaisa:{number:$('upNumber').value,title:$('upTitle').value}})});
     showPanel(d.accounts);
     $('saveMsg').innerHTML='<span class="ok">✓ Save ho gaya — buyer ko yehi number nazar aayega</span>';
   }catch(e){$('saveMsg').textContent=e.message}
