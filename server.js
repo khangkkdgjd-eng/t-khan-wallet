@@ -138,8 +138,11 @@ function cleanAccount(a) {
   const title = String((a && a.title) || '').trim().slice(0, 60);
   return { number, title };
 }
+// Khan order 2027-01-01: filhaal sirf UPaisa (Easypaisa + JazzCash kaam
+// nahi kar rahe, band). Unke saved number db.owner mein mehfooz rehte hain,
+// delete nahi hote — wapas lana ho to yahan easypaisa/jazzcash phir jod do.
 function publicAccounts(db) {
-  return { easypaisa: cleanAccount(db.owner.easypaisa), jazzcash: cleanAccount(db.owner.jazzcash), upaisa: cleanAccount(db.owner.upaisa) };
+  return { upaisa: cleanAccount(db.owner.upaisa) };
 }
 
 function normUsername(u) {
@@ -478,7 +481,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Buyer ko dikhne wale Easypaisa/JazzCash/UPaisa number (Khan settings mein khud deta hai)
+  // Buyer ko dikhne wala UPaisa number (Khan settings mein khud deta hai)
   if (p === '/api/payment-accounts') { const db = loadDb(); return sendJson(res, 200, { accounts: publicAccounts(db) }); }
   if (p === '/api/owner/status') { const db = loadDb(); return sendJson(res, 200, { pinSet: !!db.owner.pinHash }); }
   if (p === '/api/owner/setup' && req.method === 'POST') {
@@ -505,6 +508,7 @@ const server = http.createServer((req, res) => {
     if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
     return readBody(req, res, 10000, data => {
       const db = loadDb();
+      // Easypaisa/JazzCash filhaal band: panel se nahi aate, saved number delete nahi hote
       const ep = data.easypaisa ? cleanAccount(data.easypaisa) : cleanAccount(db.owner.easypaisa);
       const jc = data.jazzcash ? cleanAccount(data.jazzcash) : cleanAccount(db.owner.jazzcash);
       const up = data.upaisa ? cleanAccount(data.upaisa) : cleanAccount(db.owner.upaisa);
@@ -555,17 +559,17 @@ const server = http.createServer((req, res) => {
       sendJson(res, 200, { ok: true, request: r });
     });
   }
-  // Buyer: Easypaisa/JazzCash/UPaisa payment karke screenshot bheje, request pending jaye
+  // Buyer: UPaisa payment karke screenshot bheje, request pending jaye
   if (p === '/api/requests' && req.method === 'POST') {
     return readBody(req, res, 2600000, data => {
       const username = normUsername(data.username);
       const db = pruneExpired(loadDb());
       const pack = visiblePacks(db).find(x => x.id === data.packId); // hidden pack buy nahi ho sakta
-      const method = ['Easypaisa', 'JazzCash', 'UPaisa'].includes(data.method) ? data.method : '';
+      const method = data.method === 'UPaisa' ? 'UPaisa' : '';
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
-      if (!method) return sendJson(res, 400, { error: 'Easypaisa, JazzCash ya UPaisa select karo' });
-      const account = method === 'Easypaisa' ? db.owner.easypaisa : method === 'JazzCash' ? db.owner.jazzcash : db.owner.upaisa;
+      if (!method) return sendJson(res, 400, { error: (data.method === 'Easypaisa' || data.method === 'JazzCash') ? data.method + ' filhaal band hai — sirf UPaisa select karo' : 'UPaisa select karo' });
+      const account = db.owner.upaisa;
       if (!account || !account.number) return sendJson(res, 400, { error: method + ' number abhi set nahi hai' });
       const shot = String(data.screenshot || '');
       const m = shot.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
