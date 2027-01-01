@@ -47,7 +47,7 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
 .addrow{display:flex;gap:10px}.addrow>div{flex:1}
 </style></head><body><div class="wrap">
 <h1>⚙ Owner Panel</h1>
-<div class="sub">Khan, yahan apna Easypaisa + JazzCash + UPaisa number khud do. Buyer payment karke screenshot bhejega, tum screenshot dekh kar <b>Successful</b> karoge tab coins wallet mein jayenge.</div>
+<div class="sub">Khan, yahan apna UPaisa number khud do. Buyer payment karke screenshot bhejega, tum screenshot dekh kar <b>Successful</b> karoge tab coins wallet mein jayenge.</div>
 
 <div class="card" id="pinCard">
   <div class="h" id="pinTitle">Owner PIN</div>
@@ -59,13 +59,9 @@ a.home{display:block;text-align:center;margin-top:20px;color:#fe2c55;font-weight
 
 <div id="panel" style="display:none">
   <div class="card">
-    <div class="h">💚 Easypaisa number</div>
-    <label>Number</label><input id="epNumber" inputmode="tel" placeholder="03xx xxxxxxx">
-    <label>Account title (naam)</label><input id="epTitle" placeholder="Account ka naam">
-    <div class="h" style="margin-top:22px">❤️ JazzCash number</div>
-    <label>Number</label><input id="jcNumber" inputmode="tel" placeholder="03xx xxxxxxx">
-    <label>Account title (naam)</label><input id="jcTitle" placeholder="Account ka naam">
-    <div class="h" style="margin-top:22px"><svg class="uplogo" viewBox="0 0 132 44" role="img" aria-label="UPaisa logo"><path d="M8 4v18c0 10 7 17 17 17V27c-4 0-7-2-7-6V4z" fill="#0072bc"/><path d="M42 4v17c0 4-3 6-7 6v12c10 0 17-7 17-17V4z" fill="#f26522"/><path d="M4 34c14 7 34 7 50-2-14 3-34 2-50-2z" fill="#0072bc" opacity=".85"/><text x="58" y="29" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="900"><tspan fill="#0072bc">u</tspan><tspan fill="#f26522">paisa</tspan></text></svg> number</div>
+    <!-- Easypaisa/JazzCash filhaal band (Khan order 2027-01-01): field chhupa diye,
+         saved number server par mehfooz hain, wapas lana ho to field phir jod do -->
+    <div class="h"><svg class="uplogo" viewBox="0 0 132 44" role="img" aria-label="UPaisa logo"><path d="M8 4v18c0 10 7 17 17 17V27c-4 0-7-2-7-6V4z" fill="#0072bc"/><path d="M42 4v17c0 4-3 6-7 6v12c10 0 17-7 17-17V4z" fill="#f26522"/><path d="M4 34c14 7 34 7 50-2-14 3-34 2-50-2z" fill="#0072bc" opacity=".85"/><text x="58" y="29" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="900"><tspan fill="#0072bc">u</tspan><tspan fill="#f26522">paisa</tspan></text></svg> number</div>
     <label>Number</label><input id="upNumber" inputmode="tel" placeholder="03xx xxxxxxx">
     <label>Account title (naam)</label><input id="upTitle" placeholder="Account ka naam">
     <button id="saveBtn">Number Save Karo</button>
@@ -113,8 +109,6 @@ async function api(path,opts){
 function showPanel(accounts){
   $('pinCard').style.display='none';$('panel').style.display='block';
   if(accounts){
-    $('epNumber').value=accounts.easypaisa.number||'';$('epTitle').value=accounts.easypaisa.title||'';
-    $('jcNumber').value=accounts.jazzcash.number||'';$('jcTitle').value=accounts.jazzcash.title||'';
     $('upNumber').value=(accounts.upaisa&&accounts.upaisa.number)||'';$('upTitle').value=(accounts.upaisa&&accounts.upaisa.title)||'';
   }
   loadRequests();loadPacks();
@@ -225,8 +219,6 @@ $('saveBtn').onclick=async()=>{
   $('saveBtn').disabled=true;$('saveMsg').textContent='';
   try{
     const d=await api('/api/owner/settings',{method:'POST',body:JSON.stringify({
-      easypaisa:{number:$('epNumber').value,title:$('epTitle').value},
-      jazzcash:{number:$('jcNumber').value,title:$('jcTitle').value},
       upaisa:{number:$('upNumber').value,title:$('upTitle').value}})});
     showPanel(d.accounts);
     $('saveMsg').innerHTML='<span class="ok">✓ Save ho gaya — buyer ko yehi number nazar aayega</span>';
