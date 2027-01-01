@@ -64,6 +64,7 @@ function loadDb() {
   if (!db.owner || typeof db.owner !== 'object') db.owner = {};
   if (!db.owner.easypaisa) db.owner.easypaisa = { number: '', title: '' };
   if (!db.owner.jazzcash) db.owner.jazzcash = { number: '', title: '' };
+  if (!db.owner.upaisa) db.owner.upaisa = { number: '', title: '' };
   return db;
 }
 function saveDb(db) {
@@ -138,7 +139,7 @@ function cleanAccount(a) {
   return { number, title };
 }
 function publicAccounts(db) {
-  return { easypaisa: cleanAccount(db.owner.easypaisa), jazzcash: cleanAccount(db.owner.jazzcash) };
+  return { easypaisa: cleanAccount(db.owner.easypaisa), jazzcash: cleanAccount(db.owner.jazzcash), upaisa: cleanAccount(db.owner.upaisa) };
 }
 
 function normUsername(u) {
@@ -477,7 +478,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Buyer ko dikhne wale Easypaisa/JazzCash number (Khan settings mein khud deta hai)
+  // Buyer ko dikhne wale Easypaisa/JazzCash/UPaisa number (Khan settings mein khud deta hai)
   if (p === '/api/payment-accounts') { const db = loadDb(); return sendJson(res, 200, { accounts: publicAccounts(db) }); }
   if (p === '/api/owner/status') { const db = loadDb(); return sendJson(res, 200, { pinSet: !!db.owner.pinHash }); }
   if (p === '/api/owner/setup' && req.method === 'POST') {
@@ -504,11 +505,13 @@ const server = http.createServer((req, res) => {
     if (!ownerAuth(req)) return sendJson(res, 401, { error: 'Owner login karo' });
     return readBody(req, res, 10000, data => {
       const db = loadDb();
-      const ep = cleanAccount(data.easypaisa), jc = cleanAccount(data.jazzcash);
-      for (const [name, a] of [['Easypaisa', ep], ['JazzCash', jc]]) {
+      const ep = data.easypaisa ? cleanAccount(data.easypaisa) : cleanAccount(db.owner.easypaisa);
+      const jc = data.jazzcash ? cleanAccount(data.jazzcash) : cleanAccount(db.owner.jazzcash);
+      const up = data.upaisa ? cleanAccount(data.upaisa) : cleanAccount(db.owner.upaisa);
+      for (const [name, a] of [['Easypaisa', ep], ['JazzCash', jc], ['UPaisa', up]]) {
         if (a.number && a.number.replace(/\D/g, '').length < 10) return sendJson(res, 400, { error: name + ' number sahi likho' });
       }
-      db.owner.easypaisa = ep; db.owner.jazzcash = jc;
+      db.owner.easypaisa = ep; db.owner.jazzcash = jc; db.owner.upaisa = up;
       if (data.newPin) {
         const pin = String(data.newPin);
         if (!/^\d{4,8}$/.test(pin)) return sendJson(res, 400, { error: 'PIN 4 se 8 number ka rakho' });
@@ -552,17 +555,17 @@ const server = http.createServer((req, res) => {
       sendJson(res, 200, { ok: true, request: r });
     });
   }
-  // Buyer: Easypaisa/JazzCash payment karke screenshot bheje, request pending jaye
+  // Buyer: Easypaisa/JazzCash/UPaisa payment karke screenshot bheje, request pending jaye
   if (p === '/api/requests' && req.method === 'POST') {
     return readBody(req, res, 2600000, data => {
       const username = normUsername(data.username);
       const db = pruneExpired(loadDb());
       const pack = visiblePacks(db).find(x => x.id === data.packId); // hidden pack buy nahi ho sakta
-      const method = ['Easypaisa', 'JazzCash'].includes(data.method) ? data.method : '';
+      const method = ['Easypaisa', 'JazzCash', 'UPaisa'].includes(data.method) ? data.method : '';
       if (!username) return sendJson(res, 400, { error: 'TikTok username likho' });
       if (!pack) return sendJson(res, 400, { error: 'Pack select karo' });
-      if (!method) return sendJson(res, 400, { error: 'Easypaisa ya JazzCash select karo' });
-      const account = method === 'Easypaisa' ? db.owner.easypaisa : db.owner.jazzcash;
+      if (!method) return sendJson(res, 400, { error: 'Easypaisa, JazzCash ya UPaisa select karo' });
+      const account = method === 'Easypaisa' ? db.owner.easypaisa : method === 'JazzCash' ? db.owner.jazzcash : db.owner.upaisa;
       if (!account || !account.number) return sendJson(res, 400, { error: method + ' number abhi set nahi hai' });
       const shot = String(data.screenshot || '');
       const m = shot.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
